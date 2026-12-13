@@ -43,6 +43,7 @@
   <div id="app-view" class="hidden">
     <nav class="tabs">
       <button class="tab active" data-tab="dashboard">לוח בקרה</button>
+      <button class="tab" data-tab="achievements">הישגים</button>
       <button class="tab" data-tab="history">היסטוריה</button>
       <button class="tab" data-tab="settings">הגדרות</button>
     </nav>
@@ -52,9 +53,21 @@
       <section class="hero card">
         <div id="hero-main" class="hero-main"></div>
         <div id="hero-sub" class="hero-sub"></div>
+        <div id="hero-compare" class="hero-compare"></div>
+        <div id="hero-streak" class="hero-streak"></div>
+      </section>
+
+      <section id="why-card" class="card why-card hidden">
+        <span class="why-label">💭 למה התחלתי</span>
+        <p id="why-text"></p>
       </section>
 
       <button id="open-entry" class="btn primary big full">➕ שקילה חדשה</button>
+
+      <section id="forecast-card" class="card forecast-card">
+        <span class="forecast-icon">🔮</span>
+        <div id="forecast-text"></div>
+      </section>
 
       <section class="stat-cards">
         <div class="card stat"><span class="stat-label">משקל נוכחי</span><span id="stat-current" class="stat-value"></span></div>
@@ -65,6 +78,15 @@
       <section class="card" id="progress-card">
         <div class="progress-labels"><span id="progress-start"></span><span id="progress-goal"></span></div>
         <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+      </section>
+
+      <section class="card" id="journey-card">
+        <h3>מסלול הדרך</h3>
+        <div id="journey" class="journey"></div>
+      </section>
+
+      <section class="card quote-card">
+        <p id="quote"></p>
       </section>
 
       <section class="card">
@@ -80,6 +102,18 @@
       <section class="card">
         <h3>נתונים</h3>
         <ul id="stats-list" class="stats-list"></ul>
+      </section>
+    </main>
+
+    <!-- הישגים -->
+    <main id="tab-achievements" class="view hidden">
+      <section class="card">
+        <h3>ההישגים שלי <span id="ach-count" class="muted"></span></h3>
+        <div id="ach-grid" class="ach-grid"></div>
+      </section>
+      <section class="card">
+        <h3>יעדי ביניים</h3>
+        <ul id="milestone-list" class="stats-list"></ul>
       </section>
     </main>
 
@@ -117,6 +151,19 @@
           <label>גובה (ס"מ)
             <input type="number" name="height" step="1" min="100" max="250" inputmode="numeric">
           </label>
+          <label>יעד ביניים כל
+            <select name="milestoneStep">
+              <option value="0">ללא יעדי ביניים</option>
+              <option value="1">1 ק"ג</option>
+              <option value="2">2 ק"ג</option>
+              <option value="3">3 ק"ג</option>
+              <option value="5">5 ק"ג</option>
+              <option value="10">10 ק"ג</option>
+            </select>
+          </label>
+          <label>למה התחלתי? (משפט שיופיע בלוח הבקרה כתזכורת)
+            <textarea name="why" rows="2" maxlength="200" placeholder='למשל: "כדי שיהיה לי יותר כוח לטייל עם הילדים"'></textarea>
+          </label>
           <p class="form-error" id="settings-error"></p>
           <button type="submit" class="btn primary">שמור</button>
         </form>
@@ -127,6 +174,7 @@
         <p class="muted">הנתונים נשמרים רק בדפדפן הזה. מומלץ לשמור גיבוי מדי פעם.</p>
         <div class="btn-row">
           <button id="export-btn" class="btn">⬇️ הורד גיבוי</button>
+          <button id="csv-btn" class="btn">📊 ייצוא ל-Excel</button>
           <label class="btn">⬆️ שחזר מגיבוי<input id="import-file" type="file" accept="application/json,.json" hidden></label>
         </div>
       </section>
@@ -164,6 +212,7 @@
   </div>
 
   <div id="toast" class="toast hidden"></div>
+  <canvas id="confetti" class="confetti"></canvas>
 
   <script src="app.js"></script>
 </body>

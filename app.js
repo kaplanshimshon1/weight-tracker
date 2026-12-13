@@ -6,12 +6,20 @@ const STORAGE_KEY = 'weight-tracker-v1';
 function loadData() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return { settings: null, entries: [] };
+    if (!raw) return emptyState();
     const data = JSON.parse(raw);
-    return { settings: data.settings || null, entries: Array.isArray(data.entries) ? data.entries : [] };
+    return {
+      settings: data.settings || null,
+      entries: Array.isArray(data.entries) ? data.entries : [],
+      achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {},
+    };
   } catch (e) {
-    return { settings: null, entries: [] };
+    return emptyState();
   }
+}
+
+function emptyState() {
+  return { settings: null, entries: [], achieved: {} };
 }
 
 function saveData() {
@@ -114,13 +122,105 @@ function computeStats() {
     if (daysLeft > 0) neededWeekly = remaining / (daysLeft / 7);
   }
 
+  const maxLost = s.startWeight - lowest.weight;
+  const milestones = computeMilestones(s);
+
   return {
-    pts, last, current, lost, hasGoal, remaining, percent, days, weeklyRate,
+    pts, last, current, lost, maxLost, milestones, hasGoal, remaining, percent, days, weeklyRate,
+    streak: computeStreak(), forecast: computeForecast(pts, hasGoal ? s.goalWeight : null),
     weekChange: weekAgo ? current - weekAgo.weight : null,
     monthChange: monthAgo ? current - monthAgo.weight : null,
     lowest, bmi, neededWeekly, entriesCount: state.entries.length,
   };
 }
+
+// יעדי ביניים: כל X ק"ג מתחת למשקל ההתחלתי, עד היעד
+function milestoneStep(s) {
+  return s.milestoneStep == null ? 5 : s.milestoneStep;
+}
+function computeMilestones(s) {
+  const step = milestoneStep(s);
+  const list = [];
+  if (!step) return list;
+  const floor = s.goalWeight != null && s.goalWeight < s.startWeight ? s.goalWeight : s.startWeight - step * 6;
+  for (let k = 1; k <= 60; k++) {
+    const w = +(s.startWeight - step * k).toFixed(1);
+    if (w <= floor + 0.05) break;
+    list.push(w);
+  }
+  return list;
+}
+
+// רצף: כמה שבועות (ראשון עד שבת) ברצף יש לפחות שקילה אחת
+function weekIndex(dateStr) {
+  return Math.floor((Math.round(toTime(dateStr) / DAY) + 4) / 7);
+}
+function computeStreak() {
+  const weeks = new Set(state.entries.map((e) => weekIndex(e.date)));
+  let w = weekIndex(todayStr());
+  if (!weeks.has(w)) w--; // השבוע עוד לא נגמר
+  let n = 0;
+  while (weeks.has(w)) { n++; w--; }
+  return n;
+}
+
+// תחזית: קו ישר (רגרסיה) על השקילות של 4 השבועות האחרונים
+function computeForecast(pts, goal) {
+  const lastT = toTime(pts[pts.length - 1].date);
+  let sample = pts.filter((p) => lastT - toTime(p.date) <= 28 * DAY);
+  if (sample.length < 3) sample = pts;
+  const spanDays = (lastT - toTime(sample[0].date)) / DAY;
+  if (sample.length < 2 || spanDays < 7) return { status: 'early' };
+  const xs = sample.map((p) => (toTime(p.date) - lastT) / DAY);
+  const ys = sample.map((p) => p.weight);
+  const mx = xs.reduce((a, b) => a + b) / xs.length;
+  const my = ys.reduce((a, b) => a + b) / ys.length;
+  let num = 0, den = 0;
+  xs.forEach((x, i) => { num += (x - mx) * (ys[i] - my); den += (x - mx) ** 2; });
+  const slope = num / den; // ק"ג ליום
+  const weekly = -slope * 7;
+  if (goal == null) return { status: 'nogoal', weekly };
+  const fitted = my - slope * mx; // הערך על הקו בתאריך השקילה האחרונה
+  if (fitted <= goal) return { status: 'reached', weekly };
+  if (slope >= -0.005) return { status: 'flat', weekly };
+  const daysToGoal = (fitted - goal) / -slope;
+  if (daysToGoal > 3 * 365) return { status: 'far', weekly };
+  const d = new Date(lastT + daysToGoal * DAY);
+  return { status: 'ok', weekly, date: d.toISOString().slice(0, 10) };
+}
+
+// השוואות מוחשיות
+const COMPARISONS = [
+  [1, 'שקית סוכר של קילו'],
+  [2, 'שתי שקיות קמח של קילו'],
+  [3, 'אבטיח קטן'],
+  [4.5, 'שלושה בקבוקי מים של ליטר וחצי'],
+  [5, 'שק תפוחי אדמה של 5 ק"ג'],
+  [9, 'שישיית בקבוקי מים גדולים'],
+  [10, 'שק אורז של 10 ק"ג'],
+  [15, 'מזוודה מלאה'],
+  [23, 'מזוודה גדולה עד המשקל המותר בטיסה'],
+  [25, 'שק מלט'],
+  [40, 'שני שקי מלט מלאים'],
+];
+function comparisonFor(kg) {
+  let found = null;
+  for (const c of COMPARISONS) if (kg >= c[0]) found = c[1];
+  return found;
+}
+
+const QUOTES = [
+  'כל שקילה היא צעד קדימה, גם כשהמספר לא זז.',
+  'לא צריך להיות מושלם, צריך להתמיד.',
+  'המגמה חשובה יותר מכל יום בודד.',
+  'צעד קטן כל יום מצטבר לשינוי גדול.',
+  'ההחלטה הכי טובה היום: להמשיך.',
+  'מה שעשית אתמול הביא אותך עד הנה. מה שתעשה היום ייקח אותך הלאה.',
+  'סבלנות היא חלק מהדרך.',
+  'אתה כבר לא בנקודת ההתחלה, וזה הישג.',
+  'הרגלים טובים נבנים לאט, ונשארים הרבה זמן.',
+  'כל ארוחה היא הזדמנות חדשה לבחור נכון.',
+];
 
 /* ===== תצוגה: לוח בקרה ===== */
 function renderDashboard() {
@@ -146,6 +246,31 @@ function renderDashboard() {
   }
   $('#hero-main').textContent = main;
   $('#hero-sub').textContent = sub;
+  const cmp = st.lost >= 1 ? comparisonFor(st.lost) : null;
+  $('#hero-compare').textContent = cmp ? `זה כמו ${cmp} שכבר לא צריך לסחוב 💪` : '';
+  $('#hero-streak').textContent = st.streak >= 2 ? `🔥 ${st.streak} שבועות ברצף של מעקב` : '';
+
+  // למה התחלתי
+  $('#why-card').classList.toggle('hidden', !s.why);
+  $('#why-text').textContent = s.why ? `"${s.why}"` : '';
+
+  // תחזית
+  const f = st.forecast;
+  const rateTxt = f.weekly != null ? ` (קצב של כ-${fmtKg(Math.abs(f.weekly), 2)} ק"ג לשבוע)` : '';
+  const ftext = {
+    early: 'התחזית תופיע אחרי שבוע של שקילות.',
+    nogoal: (f.weekly > 0.05 ? `בחודש האחרון ירדת בקצב של כ-${fmtKg(f.weekly, 2)} ק"ג לשבוע.` : 'המגמה בחודש האחרון יציבה.') + ' כדי לראות מתי תגיע ליעד, הגדר משקל יעד בהגדרות.',
+    reached: 'לפי המגמה הגעת ליעד! 🏆',
+    flat: 'המגמה בשבועות האחרונים יציבה. כשהמשקל יתחיל לרדת שוב, תופיע כאן תחזית.',
+    far: 'בקצב הנוכחי היעד עוד רחוק. כל ירידה קטנה תקרב את התאריך.',
+    ok: `בקצב הנוכחי${rateTxt} תגיע ליעד בערך ב-<b>${f.date ? fmtDate(f.date) : ''}</b>`,
+  }[f.status];
+  $('#forecast-text').innerHTML = ftext;
+
+  // משפט עידוד מתחלף (אחד ליום)
+  $('#quote').textContent = QUOTES[Math.floor(toTime(todayStr()) / DAY) % QUOTES.length];
+
+  renderJourney(s, st);
 
   // כרטיסים
   $('#stat-current').textContent = `${fmtKg(st.current)}`;
@@ -174,11 +299,36 @@ function renderDashboard() {
   $('#stats-list').innerHTML = rows.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
 
   $('#legend-goal').classList.toggle('hidden', !st.hasGoal);
-  renderChart(st.pts, st.hasGoal ? s.goalWeight : null);
+  renderChart(st.pts, st.hasGoal ? s.goalWeight : null, st.milestones);
+}
+
+/* ===== מסלול הדרך ===== */
+function renderJourney(s, st) {
+  const el = $('#journey');
+  const end = st.hasGoal ? s.goalWeight : (st.milestones.length ? st.milestones[st.milestones.length - 1] : null);
+  $('#journey-card').classList.toggle('hidden', end == null);
+  if (end == null) return;
+  const total = s.startWeight - end;
+  const pos = (w) => Math.max(0, Math.min(100, ((s.startWeight - w) / total) * 100));
+  const stops = [{ w: s.startWeight, label: 'התחלה' }]
+    .concat(st.milestones.filter((m) => m > end).map((m) => ({ w: m, label: fmtKg(m) })))
+    .concat([{ w: end, label: st.hasGoal ? `🏁 ${fmtKg(end)}` : fmtKg(end) }]);
+  // אם יש הרבה תחנות, מציגים תוויות רק לחלק מהן
+  const every = Math.ceil(stops.length / 7);
+  const curPos = pos(st.current);
+  el.innerHTML =
+    '<div class="journey-track"></div>' +
+    `<div class="journey-fill" style="width:${pos(st.lowest.weight)}%"></div>` +
+    stops.map((p, i) => {
+      const done = st.lowest.weight <= p.w + 0.001;
+      const showLabel = i === 0 || i === stops.length - 1 || i % every === 0;
+      return `<div class="station ${done ? 'done' : ''}" style="right:${pos(p.w)}%"><div class="dot"></div>${showLabel ? `<div class="lbl">${p.label}</div>` : ''}</div>`;
+    }).join('') +
+    `<div class="journey-me" style="right:${curPos}%" title="אתה כאן: ${fmtKg(st.current)}">🚶</div>`;
 }
 
 /* ===== גרף (SVG, בלי ספריות חיצוניות) ===== */
-function renderChart(pts, goal) {
+function renderChart(pts, goal, milestones = []) {
   const W = 640, H = 300;
   const m = { top: 16, right: 16, bottom: 34, left: 44 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
@@ -220,6 +370,11 @@ function renderChart(pts, goal) {
     ? `<line x1="${m.left}" x2="${W - m.right}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--goal)" stroke-width="2" stroke-dasharray="6 4"/>`
     : '';
 
+  const msLines = milestones
+    .filter((w) => w > minY && w < maxY)
+    .map((w) => `<line x1="${m.left}" x2="${W - m.right}" y1="${y(w)}" y2="${y(w)}" stroke="var(--goal)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>`)
+    .join('');
+
   const dots = pts.map((p) =>
     `<circle cx="${x(p.date)}" cy="${y(p.weight)}" r="${p.isStart ? 5 : 4}" fill="${p.isStart ? 'var(--card)' : 'var(--primary)'}" stroke="var(--primary)" stroke-width="2"><title>${fmtDate(p.date)}: ${fmtKg(p.weight)} ק"ג</title></circle>`
   ).join('');
@@ -227,6 +382,7 @@ function renderChart(pts, goal) {
   $('#chart').innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="גרף משקל">
       <g class="axis">${grid}${xlabels}</g>
+      ${msLines}
       ${goalLine}
       ${pts.length > 1 ? `<path d="${line(trend)}" fill="none" stroke="var(--trend)" stroke-width="2.5" opacity=".8"/>` : ''}
       ${pts.length > 1 ? `<path d="${line(pts)}" fill="none" stroke="var(--primary)" stroke-width="1.5" opacity=".5"/>` : ''}
@@ -237,6 +393,112 @@ function renderChart(pts, goal) {
 function niceStep(raw) {
   const steps = [0.5, 1, 2, 5, 10, 20, 50];
   return steps.find((s) => s >= raw) || 100;
+}
+
+/* ===== הישגים ===== */
+const ACHIEVEMENTS = [
+  { id: 'first', icon: '🌱', name: 'יצאנו לדרך', desc: 'שקילה ראשונה', test: (c) => c.entries >= 1 },
+  { id: 'kg1', icon: '🥉', name: 'ק"ג ראשון', desc: 'ירדת קילו אחד', test: (c) => c.lost >= 1 },
+  { id: 'kg3', icon: '👟', name: '3 ק"ג', desc: 'ירדת 3 ק"ג', test: (c) => c.lost >= 3 },
+  { id: 'kg5', icon: '🥈', name: '5 ק"ג', desc: 'ירדת 5 ק"ג', test: (c) => c.lost >= 5 },
+  { id: 'kg10', icon: '🥇', name: '10 ק"ג', desc: 'ירדת 10 ק"ג', test: (c) => c.lost >= 10 },
+  { id: 'kg15', icon: '💎', name: '15 ק"ג', desc: 'ירדת 15 ק"ג', test: (c) => c.lost >= 15 },
+  { id: 'kg20', icon: '👑', name: '20 ק"ג', desc: 'ירדת 20 ק"ג', test: (c) => c.lost >= 20 },
+  { id: 'pct5', icon: '📉', name: '5% פחות', desc: '5% ממשקל ההתחלה', test: (c) => c.pct >= 5 },
+  { id: 'pct10', icon: '🚀', name: '10% פחות', desc: '10% ממשקל ההתחלה', test: (c) => c.pct >= 10 },
+  { id: 'half', icon: '⛰️', name: 'חצי מהדרך', desc: 'עברת חצי מהדרך ליעד', test: (c) => c.goalPct >= 50 },
+  { id: 'goal', icon: '🏆', name: 'הגעת ליעד!', desc: 'הגעת למשקל היעד', test: (c) => c.goalPct >= 100 },
+  { id: 'days30', icon: '📅', name: 'חודש בדרך', desc: '30 יום מאז ההתחלה', test: (c) => c.days >= 30 && c.entries >= 2 },
+  { id: 'days100', icon: '💯', name: '100 ימים', desc: '100 יום מאז ההתחלה', test: (c) => c.days >= 100 && c.entries >= 2 },
+  { id: 'entries10', icon: '📝', name: 'מתמיד', desc: '10 שקילות', test: (c) => c.entries >= 10 },
+  { id: 'entries50', icon: '📚', name: 'מתמיד מאוד', desc: '50 שקילות', test: (c) => c.entries >= 50 },
+  { id: 'streak4', icon: '🔥', name: 'חודש ברצף', desc: '4 שבועות ברצף של שקילות', test: (c) => c.streak >= 4 },
+  { id: 'streak12', icon: '⚡', name: 'שלושה חודשים ברצף', desc: '12 שבועות ברצף', test: (c) => c.streak >= 12 },
+];
+
+function achievementContext() {
+  const st = computeStats();
+  const s = state.settings;
+  return {
+    entries: st.entriesCount,
+    lost: st.maxLost,
+    pct: (st.maxLost / s.startWeight) * 100,
+    goalPct: st.hasGoal ? (st.maxLost / (s.startWeight - s.goalWeight)) * 100 : 0,
+    days: st.days,
+    streak: st.streak,
+  };
+}
+
+// מוסיף הישגים חדשים שהושגו. הישג שהושג נשאר, גם אם המשקל עלה אחר כך.
+function syncAchievements() {
+  const c = achievementContext();
+  const fresh = [];
+  for (const a of ACHIEVEMENTS) {
+    if (!state.achieved[a.id] && a.test(c)) {
+      state.achieved[a.id] = todayStr();
+      fresh.push(a);
+    }
+  }
+  if (fresh.length) saveData();
+  return fresh;
+}
+
+function renderAchievements() {
+  const got = ACHIEVEMENTS.filter((a) => state.achieved[a.id]).length;
+  $('#ach-count').textContent = `(${got} מתוך ${ACHIEVEMENTS.length})`;
+  $('#ach-grid').innerHTML = ACHIEVEMENTS.map((a) => {
+    const d = state.achieved[a.id];
+    return `<div class="ach ${d ? 'unlocked' : 'locked'}">
+      <div class="icon">${a.icon}</div>
+      <div class="name">${a.name}</div>
+      <div class="desc">${a.desc}</div>
+      ${d ? `<div class="desc">✔ ${fmtDate(d)}</div>` : ''}
+    </div>`;
+  }).join('');
+
+  const s = state.settings;
+  const ms = computeMilestones(s);
+  const lowest = Math.min(...series().map((p) => p.weight));
+  const items = ms.map((w) => [w, `יעד ביניים`]);
+  if (s.goalWeight != null && s.goalWeight < s.startWeight) items.push([s.goalWeight, '🏁 יעד סופי']);
+  $('#milestone-list').innerHTML = items.length
+    ? items.map(([w, label]) => {
+        const done = lowest <= w + 0.001;
+        return `<li><span>${done ? '✅' : '⬜'} ${label}: ${fmtKg(w)} ק"ג</span><b>${done ? 'הושג' : `עוד ${fmtKg(lowest - w)} ק"ג`}</b></li>`;
+      }).join('')
+    : '<li class="muted">לא הוגדרו יעדי ביניים. אפשר להגדיר במסך ההגדרות.</li>';
+}
+
+/* ===== קונפטי ===== */
+function confetti() {
+  if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const cv = $('#confetti');
+  const ctx = cv.getContext('2d');
+  cv.width = window.innerWidth;
+  cv.height = window.innerHeight;
+  const colors = ['#2e9e6b', '#5cc99a', '#3b6fd8', '#e0a020', '#e86f9a', '#8e6fe0'];
+  const parts = Array.from({ length: 160 }, () => ({
+    x: cv.width / 2 + (Math.random() - 0.5) * cv.width * 0.3,
+    y: cv.height * 0.35,
+    vx: (Math.random() - 0.5) * 14,
+    vy: -Math.random() * 14 - 4,
+    r: Math.random() * 6 + 4,
+    a: Math.random() * Math.PI,
+    va: (Math.random() - 0.5) * 0.3,
+    c: colors[Math.floor(Math.random() * colors.length)],
+  }));
+  const start = performance.now();
+  (function frame(now) {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    for (const p of parts) {
+      p.vy += 0.35; p.vx *= 0.99; p.x += p.vx; p.y += p.vy; p.a += p.va;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.a);
+      ctx.fillStyle = p.c; ctx.fillRect(-p.r / 2, -p.r / 4, p.r, p.r / 2);
+      ctx.restore();
+    }
+    if (now - start < 3000) requestAnimationFrame(frame);
+    else ctx.clearRect(0, 0, cv.width, cv.height);
+  })(start);
 }
 
 /* ===== תצוגה: היסטוריה ===== */
@@ -275,6 +537,8 @@ function readSettingsForm(form, errorEl) {
     goalWeight: num('goalWeight'),
     goalDate: f.get('goalDate') || null,
     height: num('height'),
+    milestoneStep: f.has('milestoneStep') ? Number(f.get('milestoneStep')) : milestoneStep(state.settings || {}),
+    why: f.has('why') ? String(f.get('why')).trim() : (state.settings && state.settings.why) || '',
   };
   let err = '';
   if (!s.startDate) err = 'צריך למלא תאריך התחלה';
@@ -293,6 +557,8 @@ function fillSettingsForm(form, s) {
   form.goalWeight.value = s.goalWeight ?? '';
   form.goalDate.value = s.goalDate ?? '';
   form.height.value = s.height ?? '';
+  form.milestoneStep.value = String(milestoneStep(s));
+  form.why.value = s.why || '';
 }
 
 /* ===== חלון שקילה ===== */
@@ -335,6 +601,7 @@ function submitEntry(ev) {
   }
 
   const prevLowest = Math.min(...series().map((p) => p.weight));
+  const prevMilestones = computeMilestones(state.settings);
   if (id) {
     const e = state.entries.find((x) => x.id === id);
     Object.assign(e, { date, weight, note });
@@ -343,11 +610,19 @@ function submitEntry(ev) {
   }
   saveData();
   closeEntry();
+  const fresh = syncAchievements();
   renderAll();
 
-  if (!id) {
+  const crossed = prevMilestones.filter((m) => prevLowest > m && weight <= m);
+  if (fresh.length) {
+    confetti();
+    toast(`🏅 הישג חדש: ${fresh.map((a) => a.icon + ' ' + a.name).join(', ')}`);
+  } else if (crossed.length) {
+    confetti();
+    toast(`🎯 הגעת ליעד ביניים: ${fmtKg(Math.min(...crossed))} ק"ג!`);
+  } else if (!id) {
     if (state.settings.goalWeight != null && weight <= state.settings.goalWeight) toast('🏆 הגעת ליעד! כל הכבוד!');
-    else if (weight < prevLowest) toast('🎉 שיא חדש! המשקל הנמוך ביותר עד עכשיו');
+    else if (weight < prevLowest) { confetti(); toast('🎉 שיא חדש! המשקל הנמוך ביותר עד עכשיו'); }
     else if (prev && weight < prev.weight) toast('👏 ירידה! ממשיכים ככה');
     else toast('נשמר ✔ תנודות זה טבעי, המגמה היא מה שחשוב');
   } else {
@@ -358,7 +633,7 @@ function submitEntry(ev) {
 /* ===== ניווט ===== */
 function showTab(name) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  ['dashboard', 'history', 'settings'].forEach((n) => $(`#tab-${n}`).classList.toggle('hidden', n !== name));
+  ['dashboard', 'achievements', 'history', 'settings'].forEach((n) => $(`#tab-${n}`).classList.toggle('hidden', n !== name));
   if (name === 'settings') {
     fillSettingsForm($('#settings-form'), state.settings);
     $('#settings-error').textContent = '';
@@ -371,7 +646,9 @@ function renderAll() {
   $('#setup-view').classList.toggle('hidden', hasSetup);
   $('#app-view').classList.toggle('hidden', !hasSetup);
   if (!hasSetup) return;
+  syncAchievements();
   renderDashboard();
+  renderAchievements();
   renderHistory();
 }
 
@@ -381,6 +658,22 @@ function exportData() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `weight-backup-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+function exportCsv() {
+  const rows = [['תאריך', 'משקל', 'שינוי', 'הערה']];
+  const pts = series();
+  pts.forEach((p, i) => {
+    const change = i > 0 ? (p.weight - pts[i - 1].weight).toFixed(1) : '';
+    rows.push([fmtDate(p.date), p.weight.toFixed(1), change, p.isStart ? 'משקל התחלתי' : p.note || '']);
+  });
+  const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
+  const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `weight-${todayStr()}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
@@ -396,7 +689,7 @@ function importData(file) {
         .filter((e) => e && typeof e.date === 'string' && typeof e.weight === 'number')
         .map((e) => ({ id: e.id || uid(), date: e.date, weight: e.weight, note: String(e.note || '') }));
       if (!confirm(`לשחזר גיבוי עם ${entries.length} שקילות? הנתונים הנוכחיים יוחלפו.`)) return;
-      state = { settings: s, entries };
+      state = { settings: s, entries, achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {} };
       saveData();
       renderAll();
       showTab('dashboard');
@@ -455,6 +748,7 @@ $('#history-body').addEventListener('click', (ev) => {
 });
 
 $('#export-btn').addEventListener('click', exportData);
+$('#csv-btn').addEventListener('click', exportCsv);
 $('#import-file').addEventListener('change', (ev) => {
   if (ev.target.files[0]) importData(ev.target.files[0]);
   ev.target.value = '';
@@ -462,7 +756,7 @@ $('#import-file').addEventListener('change', (ev) => {
 $('#reset-btn').addEventListener('click', () => {
   if (confirm('למחוק את כל הנתונים? אי אפשר לבטל את הפעולה.')) {
     localStorage.removeItem(STORAGE_KEY);
-    state = { settings: null, entries: [] };
+    state = emptyState();
     renderAll();
   }
 });
