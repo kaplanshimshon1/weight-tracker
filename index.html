@@ -63,10 +63,11 @@
   <!-- אפליקציה ראשית -->
   <div id="app-view" class="hidden">
     <nav class="tabs">
-      <button class="tab active" data-tab="dashboard">לוח בקרה</button>
-      <button class="tab" data-tab="achievements">הישגים</button>
-      <button class="tab" data-tab="history">היסטוריה</button>
-      <button class="tab" data-tab="settings">הגדרות</button>
+      <button class="tab active" data-tab="dashboard"><span class="tab-icon">🏠</span>בית</button>
+      <button class="tab" data-tab="journal"><span class="tab-icon">📓</span>יומן</button>
+      <button class="tab" data-tab="progress"><span class="tab-icon">📈</span>התקדמות</button>
+      <button class="tab" data-tab="achievements"><span class="tab-icon">🏅</span>הישגים</button>
+      <button class="tab" data-tab="settings"><span class="tab-icon">⚙️</span>הגדרות</button>
     </nav>
 
     <!-- לוח בקרה -->
@@ -91,22 +92,22 @@
 
       <button id="open-entry" class="btn primary big full">➕ שקילה חדשה</button>
 
-      <section id="habits-card" class="card hidden">
+      <section id="habits-card" class="card">
         <h3>היום</h3>
+        <div class="today-grid">
+          <button class="today-tile" data-go="food"><span class="tt-icon">🍽️</span><span id="today-food">מה אכלתי?</span></button>
+          <button class="today-tile" data-go="activity"><span class="tt-icon">🏃</span><span id="today-activity">הוסף פעילות</span></button>
+        </div>
+        <div class="week-goal">
+          <div class="habit-head"><span>🎯 פעילות השבוע</span><b id="week-goal-text"></b></div>
+          <div class="progress"><div id="week-goal-bar" class="progress-bar"></div></div>
+        </div>
         <div id="water-row" class="habit-row">
           <div class="habit-head"><span>💧 מים</span><b id="water-count"></b></div>
           <div id="water-cups" class="cups"></div>
           <div class="btn-row">
             <button class="btn small" data-water="-1">−</button>
             <button class="btn small primary" data-water="1">+ כוס</button>
-          </div>
-        </div>
-        <div id="activity-row" class="habit-row">
-          <div class="habit-head"><span>🏃 פעילות גופנית</span><b id="activity-count"></b></div>
-          <div class="btn-row">
-            <button class="btn small" data-activity="-10">−10</button>
-            <button class="btn small primary" data-activity="10">+10 דק'</button>
-            <button class="btn small primary" data-activity="30">+30 דק'</button>
           </div>
         </div>
         <p id="habits-week" class="muted habits-week"></p>
@@ -153,6 +154,92 @@
       </section>
     </main>
 
+    <!-- יומן -->
+    <main id="tab-journal" class="view hidden">
+      <section class="card day-nav">
+        <button id="day-prev" class="btn small" title="יום קודם">▶</button>
+        <div class="day-label"><b id="day-title"></b><span id="day-sub" class="muted small-text"></span></div>
+        <button id="day-next" class="btn small" title="יום הבא">◀</button>
+      </section>
+
+      <section class="card" id="food-card">
+        <h3>🍽️ מה אכלתי</h3>
+        <div class="rating-row">
+          <span class="muted small-text">איך היה היום מבחינת אכילה?</span>
+          <div class="rating-btns">
+            <button data-rate="1" title="טוב">😊</button>
+            <button data-rate="2" title="בינוני">😐</button>
+            <button data-rate="3" title="חריגה">😕</button>
+          </div>
+        </div>
+        <div id="food-list"></div>
+        <form id="food-form" class="form food-form">
+          <div class="meal-pick" id="meal-pick"></div>
+          <input type="text" name="text" maxlength="150" placeholder="מה אכלת? למשל: חביתה, 2 פרוסות לחם מלא וסלט" autocomplete="off">
+          <div class="tag-pick" id="tag-pick"></div>
+          <button type="submit" class="btn primary">➕ הוסף</button>
+        </form>
+      </section>
+
+      <section class="card" id="activity-card">
+        <h3>🏃 פעילות גופנית</h3>
+        <div id="activity-list"></div>
+        <div class="btn-row act-add">
+          <button class="btn" data-add-act="walk">🚶 הליכה</button>
+          <button class="btn" data-add-act="stairs">🪜 מדרגות</button>
+          <button class="btn" data-add-act="weights">🏋️ משקולות</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- התקדמות -->
+    <main id="tab-progress" class="view hidden">
+      <section class="card">
+        <h3>📅 סיכום שבועי</h3>
+        <div class="table-wrap"><table class="history weeks"><thead><tr><th>שבוע</th><th>משקל</th><th>אכילה</th><th>פעילות</th></tr></thead><tbody id="weeks-body"></tbody></table></div>
+      </section>
+
+      <section class="card">
+        <h3>🍽️ איך האוכל משפיע</h3>
+        <div id="food-insights"></div>
+        <h4>🔍 חיפוש מאכל</h4>
+        <input type="search" id="food-search" class="search-input" placeholder="למשל: פיצה" autocomplete="off">
+        <div id="food-search-results"></div>
+        <p class="muted small-text">💡 זה מתאם ולא הוכחה. המשקל משתנה גם בגלל מלח, מים ושעת השקילה. ככל שמתעדים יותר, התמונה מדויקת יותר.</p>
+      </section>
+
+      <section class="card">
+        <h3>🚶 הליכה</h3>
+        <div id="walk-chart" class="chart"></div>
+        <ul id="walk-stats" class="stats-list"></ul>
+      </section>
+
+      <section class="card">
+        <h3>🪜 עליית מדרגות</h3>
+        <div id="stairs-chart" class="chart"></div>
+        <ul id="stairs-stats" class="stats-list"></ul>
+      </section>
+
+      <section class="card">
+        <h3>🏋️ משקולות</h3>
+        <select id="exercise-pick" class="search-input"></select>
+        <div id="weights-chart" class="chart"></div>
+        <h4>🏆 שיאים אישיים</h4>
+        <ul id="weights-prs" class="stats-list"></ul>
+      </section>
+
+      <section class="card">
+        <h3>⚖️ כל השקילות</h3>
+        <div class="table-wrap">
+          <table class="history">
+            <thead><tr><th>תאריך</th><th>משקל</th><th>שינוי</th><th class="col-waist">מותניים</th><th>הערה</th><th></th></tr></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+        <p id="history-empty" class="muted hidden">עדיין אין שקילות. לחץ על "שקילה חדשה" בלוח הבקרה.</p>
+      </section>
+    </main>
+
     <!-- הישגים -->
     <main id="tab-achievements" class="view hidden">
       <section class="card">
@@ -165,19 +252,6 @@
       </section>
     </main>
 
-    <!-- היסטוריה -->
-    <main id="tab-history" class="view hidden">
-      <section class="card">
-        <h3>כל השקילות</h3>
-        <div class="table-wrap">
-          <table class="history">
-            <thead><tr><th>תאריך</th><th>משקל</th><th>שינוי</th><th class="col-waist">מותניים</th><th>הערה</th><th></th></tr></thead>
-            <tbody id="history-body"></tbody>
-          </table>
-        </div>
-        <p id="history-empty" class="muted hidden">עדיין אין שקילות. לחץ על "שקילה חדשה" בלוח הבקרה.</p>
-      </section>
-    </main>
 
     <!-- הגדרות -->
     <main id="tab-settings" class="view hidden">
@@ -241,7 +315,9 @@
           <label id="water-goal-label">יעד כוסות ביום
             <input type="number" id="water-goal" min="1" max="20" step="1" inputmode="numeric">
           </label>
-          <label class="check"><input type="checkbox" id="track-activity"> פעילות גופנית</label>
+          <label>יעד פעילות גופנית (דקות בשבוע)
+            <input type="number" id="activity-goal" min="10" max="2000" step="10" inputmode="numeric">
+          </label>
         </div>
       </section>
 
@@ -310,6 +386,44 @@
     </div>
   </div>
 
+  <!-- חלון פעילות -->
+  <div id="act-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="act-title">
+    <div class="modal-box card">
+      <h3 id="act-title"></h3>
+      <form id="act-form" class="form" novalidate>
+        <input type="hidden" name="actId">
+        <input type="hidden" name="type">
+        <label>תאריך <input type="date" name="date" required></label>
+        <div class="act-fields" data-for="walk">
+          <label>כמה דקות? * <input type="number" name="walkMinutes" min="1" max="600" inputmode="numeric"></label>
+          <div class="two-col">
+            <label>ק"מ <input type="number" name="km" min="0" max="100" step="0.1" inputmode="decimal"></label>
+            <label>צעדים <input type="number" name="steps" min="0" max="100000" inputmode="numeric"></label>
+          </div>
+        </div>
+        <div class="act-fields" data-for="stairs">
+          <label>כמה קומות? * <input type="number" name="floors" min="1" max="1000" inputmode="numeric"></label>
+          <label>דקות <input type="number" name="stairsMinutes" min="0" max="600" inputmode="numeric"></label>
+        </div>
+        <div class="act-fields" data-for="weights">
+          <div id="ex-rows"></div>
+          <button type="button" id="ex-add" class="btn small">➕ תרגיל נוסף</button>
+          <label>דקות (לא חובה) <input type="number" name="weightsMinutes" min="0" max="600" inputmode="numeric"></label>
+        </div>
+        <div class="act-fields" data-for="general">
+          <label>דקות * <input type="number" name="generalMinutes" min="1" max="600" inputmode="numeric"></label>
+        </div>
+        <label>הערה <input type="text" name="note" maxlength="120"></label>
+        <p class="form-error" id="act-error"></p>
+        <div class="btn-row">
+          <button type="submit" class="btn primary">שמור</button>
+          <button type="button" class="btn" id="act-cancel">ביטול</button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <datalist id="exercise-list"></datalist>
+
   <!-- כרטיס סנכרון: עובר בין מסך ההתחלה למסך ההגדרות -->
   <section id="sync-card" class="card sync-card">
     <h3>☁️ סנכרון לענן</h3>
@@ -354,6 +468,8 @@
 
   <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="journal.js"></script>
   <script src="sync.js"></script>
+  <script src="main.js"></script>
 </body>
 </html>

@@ -14,7 +14,7 @@ const SESSION_KEY = 'weight-tracker-session';
 const syncEnabled = !!(SB_URL && SB_KEY);
 
 // הגדרות שעוברות בין מכשירים (הקוד והסתרת המשקל נשארים בכל מכשיר בנפרד)
-const SYNCED_PREFS = ['reminderDays', 'reminderTime', 'diaspora', 'trackWaist', 'trackWater', 'waterGoal', 'trackActivity'];
+const SYNCED_PREFS = ['reminderDays', 'reminderTime', 'diaspora', 'trackWaist', 'trackWater', 'waterGoal', 'trackActivity', 'activityGoal'];
 
 let session = loadSession();
 let syncStatus = 'idle'; // idle | syncing | ok | offline | error
@@ -158,6 +158,9 @@ function cloudPayload(st) {
     deleted: st.deleted || {},
     achieved: st.achieved || {},
     daily: st.daily || {},
+    food: st.food || [],
+    activities: st.activities || [],
+    dayRatings: st.dayRatings || {},
     prefs: syncedPrefs(st.prefs || defaultPrefs()),
     prefsUpdatedAt: st.prefsUpdatedAt || 0,
   };
@@ -175,19 +178,26 @@ function mergeData(local, remote) {
   const yearAgo = Date.now() - 365 * DAY;
   for (const id of Object.keys(deleted)) if (deleted[id] < yearAgo) delete deleted[id];
 
-  // שקילות: לפי מזהה, הגרסה האחרונה גוברת
-  const byId = new Map();
-  for (const e of [...(R.entries || []), ...L.entries]) {
-    const cur = byId.get(e.id);
-    if (!cur || (e.updatedAt || 0) >= (cur.updatedAt || 0)) byId.set(e.id, e);
-  }
-  const entries = [...byId.values()].filter((e) => !(deleted[e.id] >= (e.updatedAt || 0)));
-
-  // יומן יומי: לכל תאריך, העדכון האחרון
-  const daily = { ...R.daily };
-  for (const [d, v] of Object.entries(L.daily)) {
-    if (!daily[d] || (v.u || 0) >= (daily[d].u || 0)) daily[d] = v;
-  }
+  // רשימות (שקילות, אוכל, פעילויות): לפי מזהה, הגרסה האחרונה גוברת, מחיקות מסוננות
+  const mergeList = (rl, ll) => {
+    const byId = new Map();
+    for (const e of [...(rl || []), ...(ll || [])]) {
+      const cur = byId.get(e.id);
+      if (!cur || (e.updatedAt || 0) >= (cur.updatedAt || 0)) byId.set(e.id, e);
+    }
+    return [...byId.values()].filter((e) => !(deleted[e.id] >= (e.updatedAt || 0)));
+  };
+  // מפות לפי תאריך (מים, דירוג יום): העדכון האחרון גובר
+  const mergeByDate = (rm, lm) => {
+    const out = { ...(rm || {}) };
+    for (const [d, v] of Object.entries(lm || {})) if (!out[d] || (v.u || 0) >= (out[d].u || 0)) out[d] = v;
+    return out;
+  };
+  const entries = mergeList(R.entries, L.entries);
+  const food = mergeList(R.food, L.food);
+  const activities = mergeList(R.activities, L.activities);
+  const daily = mergeByDate(R.daily, L.daily);
+  const dayRatings = mergeByDate(R.dayRatings, L.dayRatings);
 
   // הישגים: איחוד, התאריך המוקדם נשמר
   const achieved = { ...R.achieved };
@@ -197,7 +207,11 @@ function mergeData(local, remote) {
   const localPrefsWin = L.prefsUpdatedAt >= R.prefsUpdatedAt;
 
   return {
+    ...R, // שדות שגרסה זו לא מכירה נשמרים כמו שהם
     v: 1,
+    food,
+    activities,
+    dayRatings,
     settings: localSettingsWin ? L.settings : R.settings,
     settingsUpdatedAt: localSettingsWin ? L.settingsUpdatedAt : R.settingsUpdatedAt,
     entries,
@@ -216,6 +230,9 @@ function applyMerged(m) {
   state.deleted = m.deleted;
   state.achieved = m.achieved;
   state.daily = m.daily;
+  state.food = m.food;
+  state.activities = m.activities;
+  state.dayRatings = m.dayRatings;
   state.prefs = { ...state.prefs, ...m.prefs };
   state.prefsUpdatedAt = m.prefsUpdatedAt;
   saveLocal();

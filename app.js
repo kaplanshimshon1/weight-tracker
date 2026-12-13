@@ -13,6 +13,9 @@ function loadData() {
       entries: Array.isArray(data.entries) ? data.entries : [],
       achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {},
       daily: data.daily && typeof data.daily === 'object' ? data.daily : {},
+      food: Array.isArray(data.food) ? data.food : [],
+      activities: Array.isArray(data.activities) ? data.activities : [],
+      dayRatings: data.dayRatings && typeof data.dayRatings === 'object' ? data.dayRatings : {},
       prefs: { ...defaultPrefs(), ...(data.prefs || {}) },
       deleted: data.deleted && typeof data.deleted === 'object' ? data.deleted : {},
       settingsUpdatedAt: data.settingsUpdatedAt || 0,
@@ -24,7 +27,7 @@ function loadData() {
 }
 
 function emptyState() {
-  return { settings: null, entries: [], achieved: {}, daily: {}, prefs: defaultPrefs(), deleted: {}, settingsUpdatedAt: 0, prefsUpdatedAt: 0 };
+  return { settings: null, entries: [], achieved: {}, daily: {}, food: [], activities: [], dayRatings: {}, prefs: defaultPrefs(), deleted: {}, settingsUpdatedAt: 0, prefsUpdatedAt: 0 };
 }
 
 function defaultPrefs() {
@@ -35,6 +38,7 @@ function defaultPrefs() {
     trackWaist: false,
     trackWater: false,
     waterGoal: 8,
+    activityGoal: 150,      // דקות פעילות בשבוע
     trackActivity: false,
     hideWeight: false,
     pinHash: null,
@@ -460,6 +464,7 @@ function achievementContext() {
     goalPct: st.hasGoal ? (st.maxLost / (s.startWeight - s.goalWeight)) * 100 : 0,
     days: st.days,
     streak: st.streak,
+    ...(typeof journalContext === 'function' ? journalContext() : {}),
   };
 }
 
@@ -674,7 +679,7 @@ function submitEntry(ev) {
 /* ===== ניווט ===== */
 function showTab(name) {
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  ['dashboard', 'achievements', 'history', 'settings'].forEach((n) => $(`#tab-${n}`).classList.toggle('hidden', n !== name));
+  ['dashboard', 'journal', 'progress', 'achievements', 'settings'].forEach((n) => $(`#tab-${n}`).classList.toggle('hidden', n !== name));
   if (name === 'settings') {
     fillSettingsForm($('#settings-form'), state.settings);
     $('#settings-error').textContent = '';
@@ -697,6 +702,7 @@ function renderAll() {
   renderDashboard();
   renderAchievements();
   renderHistory();
+  if (typeof renderJournal === 'function') { renderJournal(); renderProgress(); }
 }
 
 /* ===== גיבוי ===== */
@@ -748,6 +754,9 @@ function importData(file) {
         entries,
         achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {},
         daily: data.daily && typeof data.daily === 'object' ? data.daily : {},
+        food: Array.isArray(data.food) ? data.food : [],
+        activities: Array.isArray(data.activities) ? data.activities : [],
+        dayRatings: data.dayRatings && typeof data.dayRatings === 'object' ? data.dayRatings : {},
         // הקוד הנוכחי נשמר (לא נדרס מהגיבוי)
         prefs: { ...defaultPrefs(), ...(data.prefs || {}), pinHash: state.prefs.pinHash },
       };
@@ -817,7 +826,7 @@ function renderPrefs() {
   $('#track-water').checked = pr.trackWater;
   $('#water-goal').value = pr.waterGoal;
   $('#water-goal-label').classList.toggle('hidden', !pr.trackWater);
-  $('#track-activity').checked = pr.trackActivity;
+  $('#activity-goal').value = pr.activityGoal;
   $('#hide-weight').checked = pr.hideWeight;
   $('#pin-status').textContent = pr.pinHash ? '✔ מוגדר קוד נעילה.' : 'לא מוגדר קוד נעילה.';
   $('#pin-set').textContent = pr.pinHash ? 'שנה קוד' : 'הגדר קוד';
@@ -877,14 +886,14 @@ function exportIcs() {
 
 /* ===== מדדים נוספים ===== */
 function todayLog() {
-  return state.daily[todayStr()] || { water: 0, activity: 0 };
+  return { water: 0, ...(state.daily[todayStr()] || {}) };
 }
 function updateToday(changes) {
   const t = todayStr();
   const cur = todayLog();
   const next = {
+    ...cur,
     water: Math.max(0, Math.min(30, cur.water + (changes.water || 0))),
-    activity: Math.max(0, Math.min(600, cur.activity + (changes.activity || 0))),
     u: Date.now(),
   };
   state.daily[t] = next;
@@ -895,14 +904,12 @@ function updateToday(changes) {
 
 function renderHabits() {
   const pr = state.prefs;
-  $('#habits-card').classList.toggle('hidden', !pr.trackWater && !pr.trackActivity);
   $('#water-row').classList.toggle('hidden', !pr.trackWater);
-  $('#activity-row').classList.toggle('hidden', !pr.trackActivity);
+  if (typeof renderTodaySummary === 'function') renderTodaySummary();
   const log = todayLog();
   $('#water-count').textContent = `${log.water} / ${pr.waterGoal} כוסות`;
   const cups = Math.max(pr.waterGoal, log.water);
   $('#water-cups').innerHTML = Array.from({ length: cups }, (_, i) => `<span class="${i < log.water ? '' : 'empty'}">💧</span>`).join('');
-  $('#activity-count').textContent = `${log.activity} דקות`;
 
   // סיכום 7 הימים האחרונים
   const week = [];
@@ -910,7 +917,6 @@ function renderHabits() {
   const logs = week.map((d) => state.daily[d]).filter(Boolean);
   const parts = [];
   if (pr.trackWater && logs.length) parts.push(`ממוצע מים: ${fmtKg(logs.reduce((a, l) => a + l.water, 0) / logs.length)} כוסות ביום`);
-  if (pr.trackActivity) parts.push(`פעילות: ${week.reduce((a, d) => a + ((state.daily[d] || {}).activity || 0), 0)} דקות`);
   $('#habits-week').textContent = parts.length ? `7 ימים אחרונים: ${parts.join(' · ')}` : '';
 }
 
@@ -1037,7 +1043,11 @@ $('#diaspora').addEventListener('change', (ev) => savePrefs({ diaspora: ev.targe
 $('#ics-btn').addEventListener('click', exportIcs);
 $('#track-waist').addEventListener('change', (ev) => savePrefs({ trackWaist: ev.target.checked }));
 $('#track-water').addEventListener('change', (ev) => savePrefs({ trackWater: ev.target.checked }));
-$('#track-activity').addEventListener('change', (ev) => savePrefs({ trackActivity: ev.target.checked }));
+$('#activity-goal').addEventListener('change', (ev) => {
+  const n = Math.round(Number(ev.target.value));
+  if (n >= 10 && n <= 2000) savePrefs({ activityGoal: n });
+  else renderPrefs();
+});
 $('#water-goal').addEventListener('change', (ev) => {
   const n = Math.round(Number(ev.target.value));
   if (n >= 1 && n <= 20) savePrefs({ waterGoal: n });
@@ -1047,7 +1057,6 @@ $('#habits-card').addEventListener('click', (ev) => {
   const b = ev.target.closest('button');
   if (!b) return;
   if (b.dataset.water) updateToday({ water: Number(b.dataset.water) });
-  if (b.dataset.activity) updateToday({ activity: Number(b.dataset.activity) });
 });
 $('#reminder-btn').addEventListener('click', () => openEntry(null));
 
@@ -1115,10 +1124,3 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
-/* ===== הפעלה ===== */
-if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
-  navigator.serviceWorker.register('sw.js').catch(() => {});
-}
-$('#setup-form').startDate.value = todayStr();
-renderAll();
-if (isLocked()) setTimeout(() => $('#lock-form').pin.focus(), 50);
