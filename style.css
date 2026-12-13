@@ -259,3 +259,6 @@ body {
 .sync-indicator { font-size: 1rem; margin-inline-start: 6px; cursor: default; }
 .center { text-align: center; }
 #setup-sync-slot .sync-card { margin-top: 0; }
+
+.code-details { margin: 8px 0; }
+.code-details summary { cursor: pointer; margin-bottom: 8px; }

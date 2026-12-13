@@ -332,7 +332,7 @@ document.getElementById('sync-email-form').addEventListener('submit', async (ev)
   try {
     await sendLoginEmail(email);
     renderSyncCard();
-    toast('📧 נשלח מייל. הכנס את הקוד שבמייל, או לחץ על הקישור שבו.');
+    toast('📧 נשלח מייל. לחץ על הקישור Sign in שבמייל.');
   } catch (e) {
     err.textContent = /rate|seconds/i.test(e.message)
       ? 'נשלחו יותר מדי מיילים. חכה כמה דקות ונסה שוב.'

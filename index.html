@@ -317,22 +317,25 @@
       <p class="muted">הסנכרון עוד לא הוגדר. הנתונים נשמרים רק במכשיר הזה.</p>
     </div>
     <div id="sync-signed-out" class="hidden">
-      <p class="muted small-text">נכנסים עם המייל, והנתונים נשמרים בענן ומסונכרנים בין הטלפון למחשב. אין סיסמה: בכל כניסה מקבלים קוד במייל.</p>
+      <p class="muted small-text">נכנסים עם המייל, והנתונים נשמרים בענן ומסונכרנים בין הטלפון למחשב. אין סיסמה: מקבלים במייל קישור כניסה.</p>
       <form id="sync-email-form" class="form">
         <label>מייל
           <input type="email" name="email" autocomplete="email" inputmode="email" dir="ltr" placeholder="name@example.com">
         </label>
-        <button type="submit" class="btn primary">שלח לי קוד כניסה</button>
+        <button type="submit" class="btn primary">שלח לי קישור כניסה</button>
       </form>
       <div id="sync-code-step" class="hidden">
-        <p class="small-text">📧 נשלח מייל אל <b id="sync-sent-to" dir="ltr"></b>. הכנס את הקוד שבמייל, או לחץ על הקישור שבו.</p>
+        <p class="small-text">📧 נשלח מייל אל <b id="sync-sent-to" dir="ltr"></b>.<br>פתח אותו בטלפון ולחץ על <b>Sign in</b>. האפליקציה תיפתח ותתחבר לבד.<br><span class="muted">לא הגיע? בדוק בתיקיית הספאם/קידומי מכירות.</span></p>
+        <details class="code-details">
+        <summary class="muted small-text">יש לך קוד ספרות מהמייל?</summary>
         <form id="sync-code-form" class="form">
           <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="pin-input" placeholder="קוד">
           <div class="btn-row">
             <button type="submit" class="btn primary">כניסה</button>
-            <button type="button" id="sync-change-email" class="btn">מייל אחר / שלח שוב</button>
           </div>
         </form>
+        </details>
+        <button type="button" id="sync-change-email" class="btn small">מייל אחר / שלח שוב</button>
       </div>
       <p class="form-error" id="sync-error"></p>
     </div>
