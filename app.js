@@ -12,6 +12,8 @@ function loadData() {
       settings: data.settings || null,
       entries: Array.isArray(data.entries) ? data.entries : [],
       achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {},
+      daily: data.daily && typeof data.daily === 'object' ? data.daily : {},
+      prefs: { ...defaultPrefs(), ...(data.prefs || {}) },
     };
   } catch (e) {
     return emptyState();
@@ -19,7 +21,21 @@ function loadData() {
 }
 
 function emptyState() {
-  return { settings: null, entries: [], achieved: {} };
+  return { settings: null, entries: [], achieved: {}, daily: {}, prefs: defaultPrefs() };
+}
+
+function defaultPrefs() {
+  return {
+    reminderDays: [0, 3],   // ראשון ורביעי (0=ראשון ... 5=שישי)
+    reminderTime: '07:30',
+    diaspora: false,
+    trackWaist: false,
+    trackWater: false,
+    waterGoal: 8,
+    trackActivity: false,
+    hideWeight: false,
+    pinHash: null,
+  };
 }
 
 function saveData() {
@@ -45,6 +61,10 @@ function fmtDate(s) {
 }
 function fmtKg(n, digits = 1) {
   return Number(n).toLocaleString('he-IL', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+}
+// משקל מוחלט: מוסתר במצב "הסתר משקל"
+function fmtW(n) {
+  return state.prefs.hideWeight ? '•••' : fmtKg(n);
 }
 function fmtChange(n) {
   if (Math.abs(n) < 0.05) return '<span>ללא שינוי</span>';
@@ -273,15 +293,15 @@ function renderDashboard() {
   renderJourney(s, st);
 
   // כרטיסים
-  $('#stat-current').textContent = `${fmtKg(st.current)}`;
+  $('#stat-current').textContent = fmtW(st.current);
   $('#stat-remaining').textContent = st.hasGoal ? fmtKg(st.remaining) : '—';
   $('#stat-percent').textContent = st.hasGoal ? `${Math.round(st.percent)}%` : '—';
 
   // בר התקדמות
   $('#progress-card').classList.toggle('hidden', !st.hasGoal);
   if (st.hasGoal) {
-    $('#progress-start').textContent = `התחלה: ${fmtKg(s.startWeight)}`;
-    $('#progress-goal').textContent = `יעד: ${fmtKg(s.goalWeight)}`;
+    $('#progress-start').textContent = `התחלה: ${fmtW(s.startWeight)}`;
+    $('#progress-goal').textContent = `יעד: ${fmtW(s.goalWeight)}`;
     $('#progress-bar').style.width = `${st.percent}%`;
   }
 
@@ -292,10 +312,15 @@ function renderDashboard() {
     ['קצב ממוצע', st.weeklyRate != null ? `${fmtKg(st.weeklyRate, 2)} ק"ג לשבוע` : 'יחושב אחרי שבוע'],
     ['שינוי בשבוע האחרון', st.weekChange != null ? fmtChange(st.weekChange) : '—'],
     ['שינוי בחודש האחרון', st.monthChange != null ? fmtChange(st.monthChange) : '—'],
-    ['המשקל הנמוך ביותר', `${fmtKg(st.lowest.weight)} (${fmtDate(st.lowest.date)})`],
+    ['המשקל הנמוך ביותר', `${fmtW(st.lowest.weight)} (${fmtDate(st.lowest.date)})`],
   ];
+  const waist = waistStats();
+  if (waist) rows.push(['היקף מותניים', `${state.prefs.hideWeight ? '' : `${fmtKg(waist.last)} ס"מ `}${waist.change != null ? fmtChange(waist.change) : ''}`]);
   if (st.neededWeekly != null) rows.push(['קצב נדרש לתאריך היעד', `${fmtKg(st.neededWeekly, 2)} ק"ג לשבוע`]);
-  if (st.bmi != null) rows.push(['BMI', fmtKg(st.bmi)]);
+  if (st.bmi != null && !state.prefs.hideWeight) rows.push(['BMI', fmtKg(st.bmi)]);
+  $('#hide-toggle').textContent = state.prefs.hideWeight ? '🙈' : '👁️';
+  renderHabits();
+  renderReminderBanner();
   $('#stats-list').innerHTML = rows.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
 
   $('#legend-goal').classList.toggle('hidden', !st.hasGoal);
@@ -311,8 +336,8 @@ function renderJourney(s, st) {
   const total = s.startWeight - end;
   const pos = (w) => Math.max(0, Math.min(100, ((s.startWeight - w) / total) * 100));
   const stops = [{ w: s.startWeight, label: 'התחלה' }]
-    .concat(st.milestones.filter((m) => m > end).map((m) => ({ w: m, label: fmtKg(m) })))
-    .concat([{ w: end, label: st.hasGoal ? `🏁 ${fmtKg(end)}` : fmtKg(end) }]);
+    .concat(st.milestones.filter((m) => m > end).map((m) => ({ w: m, label: state.prefs.hideWeight ? `-${fmtKg(s.startWeight - m, 0)}` : fmtKg(m) })))
+    .concat([{ w: end, label: st.hasGoal ? `🏁 ${state.prefs.hideWeight ? '' : fmtKg(end)}` : fmtW(end) }]);
   // אם יש הרבה תחנות, מציגים תוויות רק לחלק מהן
   const every = Math.ceil(stops.length / 7);
   const curPos = pos(st.current);
@@ -324,7 +349,7 @@ function renderJourney(s, st) {
       const showLabel = i === 0 || i === stops.length - 1 || i % every === 0;
       return `<div class="station ${done ? 'done' : ''}" style="right:${pos(p.w)}%"><div class="dot"></div>${showLabel ? `<div class="lbl">${p.label}</div>` : ''}</div>`;
     }).join('') +
-    `<div class="journey-me" style="right:${curPos}%" title="אתה כאן: ${fmtKg(st.current)}">🚶</div>`;
+    `<div class="journey-me" style="right:${curPos}%" title="אתה כאן">🚶</div>`;
 }
 
 /* ===== גרף (SVG, בלי ספריות חיצוניות) ===== */
@@ -352,7 +377,7 @@ function renderChart(pts, goal, milestones = []) {
   let grid = '';
   for (let v = Math.ceil(minY / step) * step; v <= maxY; v += step) {
     grid += `<line class="grid" x1="${m.left}" x2="${W - m.right}" y1="${y(v)}" y2="${y(v)}"/>`;
-    grid += `<text x="${m.left - 6}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
+    if (!state.prefs.hideWeight) grid += `<text x="${m.left - 6}" y="${y(v) + 4}" text-anchor="end">${+v.toFixed(1)}</text>`;
   }
 
   // תוויות תאריך (עד 5)
@@ -376,7 +401,7 @@ function renderChart(pts, goal, milestones = []) {
     .join('');
 
   const dots = pts.map((p) =>
-    `<circle cx="${x(p.date)}" cy="${y(p.weight)}" r="${p.isStart ? 5 : 4}" fill="${p.isStart ? 'var(--card)' : 'var(--primary)'}" stroke="var(--primary)" stroke-width="2"><title>${fmtDate(p.date)}: ${fmtKg(p.weight)} ק"ג</title></circle>`
+    `<circle cx="${x(p.date)}" cy="${y(p.weight)}" r="${p.isStart ? 5 : 4}" fill="${p.isStart ? 'var(--card)' : 'var(--primary)'}" stroke="var(--primary)" stroke-width="2"><title>${fmtDate(p.date)}: ${fmtW(p.weight)} ק"ג</title></circle>`
   ).join('');
 
   $('#chart').innerHTML = `
@@ -464,7 +489,8 @@ function renderAchievements() {
   $('#milestone-list').innerHTML = items.length
     ? items.map(([w, label]) => {
         const done = lowest <= w + 0.001;
-        return `<li><span>${done ? '✅' : '⬜'} ${label}: ${fmtKg(w)} ק"ג</span><b>${done ? 'הושג' : `עוד ${fmtKg(lowest - w)} ק"ג`}</b></li>`;
+        const wTxt = state.prefs.hideWeight ? `מינוס ${fmtKg(s.startWeight - w)}` : fmtKg(w);
+        return `<li><span>${done ? '✅' : '⬜'} ${label}: ${wTxt} ק"ג</span><b>${done ? 'הושג' : `עוד ${fmtKg(lowest - w)} ק"ג`}</b></li>`;
       }).join('')
     : '<li class="muted">לא הוגדרו יעדי ביניים. אפשר להגדיר במסך ההגדרות.</li>';
 }
@@ -517,13 +543,15 @@ function renderHistory() {
          </div>`;
     rows.push(`<tr>
       <td>${fmtDate(p.date)}</td>
-      <td><b>${fmtKg(p.weight)}</b></td>
+      <td><b>${fmtW(p.weight)}</b></td>
       <td>${change}</td>
+      <td class="col-waist">${p.waist ? fmtKg(p.waist) : ''}</td>
       <td class="note">${p.isStart ? '' : escapeHtml(p.note || '')}</td>
       <td>${actions}</td>
     </tr>`);
   }
   body.innerHTML = rows.join('');
+  document.querySelectorAll('.col-waist').forEach((el) => el.classList.toggle('hidden', !state.prefs.trackWaist));
   $('#history-empty').classList.toggle('hidden', state.entries.length > 0);
 }
 
@@ -571,6 +599,8 @@ function openEntry(entry) {
   form.date.value = entry ? entry.date : todayStr();
   form.weight.value = entry ? entry.weight : '';
   form.note.value = entry ? entry.note || '' : '';
+  form.waist.value = entry && entry.waist ? entry.waist : '';
+  $('#waist-label').classList.toggle('hidden', !state.prefs.trackWaist);
   $('#entry-modal').classList.remove('hidden');
   setTimeout(() => form.weight.focus(), 50);
 }
@@ -585,18 +615,20 @@ function submitEntry(ev) {
   const date = form.date.value;
   const weight = Number(form.weight.value);
   const note = form.note.value.trim();
+  const waist = form.waist.value === '' ? null : Number(form.waist.value);
   const errEl = $('#entry-error');
 
   if (!date) return (errEl.textContent = 'צריך לבחור תאריך');
   if (date > todayStr()) return (errEl.textContent = 'אי אפשר להזין שקילה בתאריך עתידי');
   if (date < state.settings.startDate) return (errEl.textContent = 'התאריך לפני תחילת הדיאטה');
   if (!(weight >= 20 && weight <= 400)) return (errEl.textContent = 'משקל צריך להיות בין 20 ל-400 ק"ג');
+  if (waist != null && !(waist >= 40 && waist <= 250)) return (errEl.textContent = 'היקף מותניים צריך להיות בין 40 ל-250 ס"מ');
 
   // בדיקת סבירות מול השקילה הקודמת
   const prevPts = series().filter((p) => p.id !== id && p.date <= date);
   const prev = prevPts[prevPts.length - 1];
   if (prev && Math.abs(weight - prev.weight) > 3) {
-    const ok = confirm(`הפרש של ${fmtKg(Math.abs(weight - prev.weight))} ק"ג מהשקילה הקודמת (${fmtKg(prev.weight)}). בטוח שהמשקל נכון?`);
+    const ok = confirm(`הפרש של ${fmtKg(Math.abs(weight - prev.weight))} ק"ג מהשקילה הקודמת (${fmtW(prev.weight)}). בטוח שהמשקל נכון?`);
     if (!ok) return;
   }
 
@@ -604,9 +636,9 @@ function submitEntry(ev) {
   const prevMilestones = computeMilestones(state.settings);
   if (id) {
     const e = state.entries.find((x) => x.id === id);
-    Object.assign(e, { date, weight, note });
+    Object.assign(e, { date, weight, note, waist });
   } else {
-    state.entries.push({ id: uid(), date, weight, note });
+    state.entries.push({ id: uid(), date, weight, note, waist });
   }
   saveData();
   closeEntry();
@@ -619,7 +651,7 @@ function submitEntry(ev) {
     toast(`🏅 הישג חדש: ${fresh.map((a) => a.icon + ' ' + a.name).join(', ')}`);
   } else if (crossed.length) {
     confetti();
-    toast(`🎯 הגעת ליעד ביניים: ${fmtKg(Math.min(...crossed))} ק"ג!`);
+    toast(`🎯 הגעת ליעד ביניים: ${fmtW(Math.min(...crossed))} ק"ג!`);
   } else if (!id) {
     if (state.settings.goalWeight != null && weight <= state.settings.goalWeight) toast('🏆 הגעת ליעד! כל הכבוד!');
     else if (weight < prevLowest) { confetti(); toast('🎉 שיא חדש! המשקל הנמוך ביותר עד עכשיו'); }
@@ -637,15 +669,18 @@ function showTab(name) {
   if (name === 'settings') {
     fillSettingsForm($('#settings-form'), state.settings);
     $('#settings-error').textContent = '';
+    renderPrefs();
   }
   window.scrollTo(0, 0);
 }
 
 function renderAll() {
+  const locked = isLocked();
+  $('#lock-view').classList.toggle('hidden', !locked);
   const hasSetup = !!state.settings;
-  $('#setup-view').classList.toggle('hidden', hasSetup);
-  $('#app-view').classList.toggle('hidden', !hasSetup);
-  if (!hasSetup) return;
+  $('#setup-view').classList.toggle('hidden', hasSetup || locked);
+  $('#app-view').classList.toggle('hidden', !hasSetup || locked);
+  if (!hasSetup || locked) return;
   syncAchievements();
   renderDashboard();
   renderAchievements();
@@ -663,11 +698,11 @@ function exportData() {
 }
 
 function exportCsv() {
-  const rows = [['תאריך', 'משקל', 'שינוי', 'הערה']];
+  const rows = [['תאריך', 'משקל', 'שינוי', 'היקף מותניים', 'הערה']];
   const pts = series();
   pts.forEach((p, i) => {
     const change = i > 0 ? (p.weight - pts[i - 1].weight).toFixed(1) : '';
-    rows.push([fmtDate(p.date), p.weight.toFixed(1), change, p.isStart ? 'משקל התחלתי' : p.note || '']);
+    rows.push([fmtDate(p.date), p.weight.toFixed(1), change, p.waist || '', p.isStart ? 'משקל התחלתי' : p.note || '']);
   });
   const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\r\n');
   const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
@@ -687,9 +722,16 @@ function importData(file) {
       if (!s || !s.startDate || typeof s.startWeight !== 'number' || !Array.isArray(data.entries)) throw new Error();
       const entries = data.entries
         .filter((e) => e && typeof e.date === 'string' && typeof e.weight === 'number')
-        .map((e) => ({ id: e.id || uid(), date: e.date, weight: e.weight, note: String(e.note || '') }));
+        .map((e) => ({ id: e.id || uid(), date: e.date, weight: e.weight, note: String(e.note || ''), waist: typeof e.waist === 'number' ? e.waist : null }));
       if (!confirm(`לשחזר גיבוי עם ${entries.length} שקילות? הנתונים הנוכחיים יוחלפו.`)) return;
-      state = { settings: s, entries, achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {} };
+      state = {
+        settings: s,
+        entries,
+        achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {},
+        daily: data.daily && typeof data.daily === 'object' ? data.daily : {},
+        // הקוד הנוכחי נשמר (לא נדרס מהגיבוי)
+        prefs: { ...defaultPrefs(), ...(data.prefs || {}), pinHash: state.prefs.pinHash },
+      };
       saveData();
       renderAll();
       showTab('dashboard');
@@ -699,6 +741,194 @@ function importData(file) {
     }
   };
   reader.readAsText(file);
+}
+
+/* ===== שבת וחגים ===== */
+const hebFmt = new Intl.DateTimeFormat('en-u-ca-hebrew', { day: 'numeric', month: 'long', timeZone: 'UTC' });
+// ימים טובים (ארץ ישראל), ובחו"ל גם יום טוב שני
+const YOM_TOV = { Tishri: [1, 2, 10, 15, 22], Nisan: [15, 21], Sivan: [6] };
+const YOM_TOV_DIASPORA = { Tishri: [16, 23], Nisan: [16, 22], Sivan: [7] };
+
+function holidayCheck(dateStr) {
+  const parts = hebFmt.formatToParts(new Date(toTime(dateStr)));
+  const day = Number(parts.find((p) => p.type === 'day').value);
+  const month = parts.find((p) => p.type === 'month').value;
+  if ((YOM_TOV[month] || []).includes(day)) return true;
+  if (state.prefs.diaspora && (YOM_TOV_DIASPORA[month] || []).includes(day)) return true;
+  return false;
+}
+function dayOfWeek(dateStr) {
+  return new Date(toTime(dateStr)).getUTCDay(); // 0=ראשון, 6=שבת
+}
+function isRestDay(dateStr) {
+  return dayOfWeek(dateStr) === 6 || holidayCheck(dateStr);
+}
+
+/* ===== תזכורות ===== */
+const DAY_NAMES = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ש'];
+
+function renderReminderBanner() {
+  const today = todayStr();
+  const banner = $('#reminder-banner');
+  let text = '';
+  if (!isRestDay(today)) {
+    const hasToday = state.entries.some((e) => e.date === today);
+    const lastDate = state.entries.reduce((m, e) => (e.date > m ? e.date : m), state.settings.startDate);
+    const gap = daysBetween(lastDate, today);
+    const now = new Date();
+    const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    if (!hasToday && state.prefs.reminderDays.includes(dayOfWeek(today)) && hhmm >= state.prefs.reminderTime) {
+      text = '⏰ היום יום שקילה! הכי מדויק לשקול בבוקר, לפני האוכל.';
+    } else if (!hasToday && gap >= 10) {
+      text = `⏰ עברו ${gap} ימים מאז השקילה האחרונה. מה המצב?`;
+    }
+  }
+  $('#reminder-text').textContent = text;
+  banner.classList.toggle('hidden', !text);
+}
+
+function renderPrefs() {
+  const pr = state.prefs;
+  $('#reminder-days').innerHTML = DAY_NAMES.map((n, i) =>
+    `<button type="button" data-day="${i}" class="${pr.reminderDays.includes(i) ? 'on' : ''}" ${i === 6 ? 'disabled title="שבת"' : ''}>${n}</button>`
+  ).join('');
+  $('#reminder-time').value = pr.reminderTime;
+  $('#diaspora').checked = pr.diaspora;
+  $('#track-waist').checked = pr.trackWaist;
+  $('#track-water').checked = pr.trackWater;
+  $('#water-goal').value = pr.waterGoal;
+  $('#water-goal-label').classList.toggle('hidden', !pr.trackWater);
+  $('#track-activity').checked = pr.trackActivity;
+  $('#hide-weight').checked = pr.hideWeight;
+  $('#pin-status').textContent = pr.pinHash ? '✔ מוגדר קוד נעילה.' : 'לא מוגדר קוד נעילה.';
+  $('#pin-set').textContent = pr.pinHash ? 'שנה קוד' : 'הגדר קוד';
+  $('#pin-remove').classList.toggle('hidden', !pr.pinHash);
+  $('#pin-lock').classList.toggle('hidden', !pr.pinHash);
+  renderInstall();
+}
+
+function savePrefs(changes) {
+  Object.assign(state.prefs, changes);
+  saveData();
+  renderPrefs();
+  renderAll();
+}
+
+// קובץ יומן (ics) עם תזכורת חוזרת, בלי שבתות וחגים
+function exportIcs() {
+  const pr = state.prefs;
+  const days = pr.reminderDays.filter((d) => d !== 6);
+  if (!days.length) return alert('צריך לבחור לפחות יום אחד.');
+  const BYDAY = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR'];
+  const [hh, mm] = pr.reminderTime.split(':');
+  const ymd = (d) => d.replace(/-/g, '');
+  // היום הראשון שמתאים
+  let first = todayStr();
+  while (!days.includes(dayOfWeek(first))) first = new Date(toTime(first) + DAY).toISOString().slice(0, 10);
+  const until = new Date(toTime(first) + 730 * DAY).toISOString().slice(0, 10);
+  const exdates = [];
+  for (let t = toTime(first); t <= toTime(until); t += DAY) {
+    const d = new Date(t).toISOString().slice(0, 10);
+    if (days.includes(dayOfWeek(d)) && holidayCheck(d)) exdates.push(`${ymd(d)}T${hh}${mm}00`);
+  }
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const lines = [
+    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//weight-tracker//HE', 'CALSCALE:GREGORIAN',
+    'BEGIN:VEVENT',
+    `UID:weight-reminder-${Date.now()}@weight-tracker`,
+    `DTSTAMP:${stamp}`,
+    `DTSTART:${ymd(first)}T${hh}${mm}00`,
+    'DURATION:PT5M',
+    `RRULE:FREQ=WEEKLY;BYDAY=${days.map((d) => BYDAY[d]).join(',')};UNTIL=${ymd(until)}T235959`,
+    ...exdates.map((x) => `EXDATE:${x}`),
+    'SUMMARY:⚖️ זמן לשקילה',
+    'DESCRIPTION:להיכנס לאפליקציית מעקב המשקל ולהזין שקילה',
+    'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:זמן לשקילה', 'TRIGGER:PT0M', 'END:VALARM',
+    'END:VEVENT', 'END:VCALENDAR',
+  ];
+  const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'weight-reminders.ics';
+  a.click();
+  URL.revokeObjectURL(a.href);
+  toast(`נוצר קובץ יומן לשנתיים, בלי ${exdates.length} ימי חג. פתח אותו כדי להוסיף ליומן.`);
+}
+
+/* ===== מדדים נוספים ===== */
+function todayLog() {
+  return state.daily[todayStr()] || { water: 0, activity: 0 };
+}
+function updateToday(changes) {
+  const t = todayStr();
+  const cur = todayLog();
+  const next = {
+    water: Math.max(0, Math.min(30, cur.water + (changes.water || 0))),
+    activity: Math.max(0, Math.min(600, cur.activity + (changes.activity || 0))),
+  };
+  state.daily[t] = next;
+  saveData();
+  renderHabits();
+  if (changes.water > 0 && next.water === state.prefs.waterGoal) toast('💧 הגעת ליעד המים של היום!');
+}
+
+function renderHabits() {
+  const pr = state.prefs;
+  $('#habits-card').classList.toggle('hidden', !pr.trackWater && !pr.trackActivity);
+  $('#water-row').classList.toggle('hidden', !pr.trackWater);
+  $('#activity-row').classList.toggle('hidden', !pr.trackActivity);
+  const log = todayLog();
+  $('#water-count').textContent = `${log.water} / ${pr.waterGoal} כוסות`;
+  const cups = Math.max(pr.waterGoal, log.water);
+  $('#water-cups').innerHTML = Array.from({ length: cups }, (_, i) => `<span class="${i < log.water ? '' : 'empty'}">💧</span>`).join('');
+  $('#activity-count').textContent = `${log.activity} דקות`;
+
+  // סיכום 7 הימים האחרונים
+  const week = [];
+  for (let i = 0; i < 7; i++) week.push(new Date(toTime(todayStr()) - i * DAY).toISOString().slice(0, 10));
+  const logs = week.map((d) => state.daily[d]).filter(Boolean);
+  const parts = [];
+  if (pr.trackWater && logs.length) parts.push(`ממוצע מים: ${fmtKg(logs.reduce((a, l) => a + l.water, 0) / logs.length)} כוסות ביום`);
+  if (pr.trackActivity) parts.push(`פעילות: ${week.reduce((a, d) => a + ((state.daily[d] || {}).activity || 0), 0)} דקות`);
+  $('#habits-week').textContent = parts.length ? `7 ימים אחרונים: ${parts.join(' · ')}` : '';
+}
+
+function waistStats() {
+  if (!state.prefs.trackWaist) return null;
+  const w = state.entries.filter((e) => e.waist).sort((a, b) => toTime(a.date) - toTime(b.date));
+  if (!w.length) return null;
+  return { last: w[w.length - 1].waist, change: w.length > 1 ? w[w.length - 1].waist - w[0].waist : null };
+}
+
+/* ===== נעילה בקוד ===== */
+let unlocked = false;
+function hashPin(pin) {
+  let h = 2166136261;
+  for (const c of 'weight-tracker:' + pin) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  return h.toString(16);
+}
+function isLocked() {
+  return !!state.prefs.pinHash && !unlocked;
+}
+
+/* ===== התקנה כאפליקציה (PWA) ===== */
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  renderInstall();
+});
+function renderInstall() {
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  let help = '';
+  if (standalone) help = '✔ האפליקציה מותקנת.';
+  else if (location.protocol === 'file:') help = 'כדי להתקין כאפליקציה בטלפון, צריך לפתוח את האפליקציה מכתובת אינטרנט (למשל GitHub Pages). כשהיא נפתחת מקובץ במחשב, אי אפשר להתקין אותה.';
+  else if (installPrompt) help = 'לחץ על הכפתור כדי להוסיף אייקון למסך הבית. האפליקציה תעבוד גם בלי אינטרנט.';
+  else if (isIos) help = 'באייפון: לחץ על כפתור השיתוף ⬆️ בספארי, ואז "הוסף למסך הבית".';
+  else help = 'בתפריט הדפדפן (⋮) בחר "התקן אפליקציה" או "הוסף למסך הבית".';
+  $('#install-btn').classList.toggle('hidden', !installPrompt || standalone);
+  $('#install-help').textContent = help;
 }
 
 /* ===== אירועים ===== */
@@ -739,7 +969,7 @@ $('#history-body').addEventListener('click', (ev) => {
     openEntry(state.entries.find((e) => e.id === btn.dataset.edit));
   } else if (btn.dataset.del) {
     const e = state.entries.find((x) => x.id === btn.dataset.del);
-    if (e && confirm(`למחוק את השקילה מ-${fmtDate(e.date)} (${fmtKg(e.weight)} ק"ג)?`)) {
+    if (e && confirm(`למחוק את השקילה מ-${fmtDate(e.date)} (${fmtW(e.weight)} ק"ג)?`)) {
       state.entries = state.entries.filter((x) => x.id !== e.id);
       saveData();
       renderAll();
@@ -761,6 +991,101 @@ $('#reset-btn').addEventListener('click', () => {
   }
 });
 
+// תזכורות ומדדים
+$('#reminder-days').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-day]');
+  if (!b || b.disabled) return;
+  const d = Number(b.dataset.day);
+  const days = state.prefs.reminderDays.includes(d)
+    ? state.prefs.reminderDays.filter((x) => x !== d)
+    : [...state.prefs.reminderDays, d].sort();
+  savePrefs({ reminderDays: days });
+});
+$('#reminder-time').addEventListener('change', (ev) => ev.target.value && savePrefs({ reminderTime: ev.target.value }));
+$('#diaspora').addEventListener('change', (ev) => savePrefs({ diaspora: ev.target.checked }));
+$('#ics-btn').addEventListener('click', exportIcs);
+$('#track-waist').addEventListener('change', (ev) => savePrefs({ trackWaist: ev.target.checked }));
+$('#track-water').addEventListener('change', (ev) => savePrefs({ trackWater: ev.target.checked }));
+$('#track-activity').addEventListener('change', (ev) => savePrefs({ trackActivity: ev.target.checked }));
+$('#water-goal').addEventListener('change', (ev) => {
+  const n = Math.round(Number(ev.target.value));
+  if (n >= 1 && n <= 20) savePrefs({ waterGoal: n });
+  else renderPrefs();
+});
+$('#habits-card').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button');
+  if (!b) return;
+  if (b.dataset.water) updateToday({ water: Number(b.dataset.water) });
+  if (b.dataset.activity) updateToday({ activity: Number(b.dataset.activity) });
+});
+$('#reminder-btn').addEventListener('click', () => openEntry(null));
+
+// פרטיות
+$('#hide-weight').addEventListener('change', (ev) => savePrefs({ hideWeight: ev.target.checked }));
+$('#hide-toggle').addEventListener('click', () => {
+  state.prefs.hideWeight = !state.prefs.hideWeight;
+  saveData();
+  renderAll();
+});
+$('#pin-set').addEventListener('click', () => {
+  const pin = prompt('בחר קוד של 4 עד 8 ספרות:');
+  if (pin == null) return;
+  if (!/^\d{4,8}$/.test(pin)) return alert('הקוד צריך להיות 4 עד 8 ספרות.');
+  if (prompt('הקלד את הקוד שוב לאישור:') !== pin) return alert('הקודים לא תואמים. הקוד לא נשמר.');
+  unlocked = true;
+  savePrefs({ pinHash: hashPin(pin) });
+  toast('🔒 הקוד נשמר. מעכשיו האפליקציה תבקש אותו בכל פתיחה.');
+});
+$('#pin-remove').addEventListener('click', () => {
+  if (confirm('להסיר את קוד הנעילה?')) savePrefs({ pinHash: null });
+});
+$('#pin-lock').addEventListener('click', () => {
+  unlocked = false;
+  renderAll();
+});
+$('#lock-form').addEventListener('submit', (ev) => {
+  ev.preventDefault();
+  const input = ev.target.pin;
+  if (hashPin(input.value) === state.prefs.pinHash) {
+    unlocked = true;
+    input.value = '';
+    $('#lock-error').textContent = '';
+    renderAll();
+  } else {
+    $('#lock-error').textContent = 'קוד שגוי';
+    input.value = '';
+    input.focus();
+  }
+});
+$('#forgot-pin').addEventListener('click', () => {
+  alert('אין דרך לשחזר את הקוד. האפשרות היחידה היא למחוק את כל הנתונים ולהתחיל מחדש. אם שמרת קובץ גיבוי, אפשר לשחזר ממנו אחר כך.');
+  if (confirm('למחוק את כל הנתונים ולהתחיל מחדש?') && confirm('בטוח? אי אפשר לבטל את הפעולה.')) {
+    localStorage.removeItem(STORAGE_KEY);
+    state = emptyState();
+    unlocked = false;
+    renderAll();
+  }
+});
+$('#install-btn').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  renderInstall();
+});
+
+// רענון התזכורת כשחוזרים לאפליקציה
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && state.settings && !isLocked()) {
+    renderReminderBanner();
+    renderHabits();
+  }
+});
+
 /* ===== הפעלה ===== */
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 $('#setup-form').startDate.value = todayStr();
 renderAll();
+if (isLocked()) setTimeout(() => $('#lock-form').pin.focus(), 50);

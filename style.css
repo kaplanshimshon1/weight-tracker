@@ -224,3 +224,33 @@ body {
 .ach.unlocked { background: linear-gradient(180deg, rgba(46,158,107,.12), transparent); border-color: var(--primary); }
 
 .confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 30; }
+
+/* ===== שלב 3 ===== */
+.small-text { font-size: .85rem; }
+.btn.link { background: none; border: 0; color: var(--muted); text-decoration: underline; margin-top: 10px; }
+.form .check { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.form .check input { width: 18px; height: 18px; accent-color: var(--primary); }
+
+.lock-card { text-align: center; max-width: 360px; margin: 40px auto; }
+.lock-icon { font-size: 3rem; }
+.pin-input { text-align: center; font-size: 1.6rem !important; letter-spacing: .5em; direction: ltr; }
+
+.reminder-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #fff7e0; border-color: var(--goal); color: #5a4300; }
+@media (prefers-color-scheme: dark) { .reminder-banner { background: #3a3220; color: #f2dfa8; } }
+
+.hero { position: relative; }
+.icon-btn { background: none; border: 0; font-size: 1.3rem; cursor: pointer; opacity: .6; }
+.icon-btn:hover { opacity: 1; }
+.hide-toggle { position: absolute; top: 10px; left: 10px; }
+
+.habit-row { padding: 10px 0; border-bottom: 1px solid var(--border); }
+.habit-row:last-of-type { border-bottom: 0; }
+.habit-head { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.cups { font-size: 1.3rem; letter-spacing: 2px; margin-bottom: 8px; min-height: 1.6rem; }
+.cups .empty { opacity: .25; filter: grayscale(1); }
+.habits-week { margin: 8px 0 0; font-size: .9rem; }
+
+.day-picker { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+.day-picker button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+.day-picker button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.day-picker button:disabled { opacity: .35; cursor: not-allowed; }

@@ -6,11 +6,30 @@
   <meta name="theme-color" content="#2e9e6b">
   <title>מעקב משקל</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="מעקב משקל">
 </head>
 <body>
   <header class="topbar">
     <h1>⚖️ מעקב משקל</h1>
   </header>
+
+  <!-- מסך נעילה -->
+  <main id="lock-view" class="view hidden">
+    <section class="card lock-card">
+      <div class="lock-icon">🔒</div>
+      <h2>הכנס קוד</h2>
+      <form id="lock-form" class="form">
+        <input type="password" name="pin" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off" class="pin-input" aria-label="קוד">
+        <p class="form-error" id="lock-error"></p>
+        <button type="submit" class="btn primary big">פתח</button>
+      </form>
+      <button id="forgot-pin" class="btn link">שכחתי את הקוד</button>
+    </section>
+  </main>
 
   <!-- מסך הגדרה ראשונית -->
   <main id="setup-view" class="view hidden">
@@ -50,7 +69,13 @@
 
     <!-- לוח בקרה -->
     <main id="tab-dashboard" class="view">
+      <section id="reminder-banner" class="card reminder-banner hidden">
+        <span id="reminder-text"></span>
+        <button id="reminder-btn" class="btn primary small">לשקילה</button>
+      </section>
+
       <section class="hero card">
+        <button id="hide-toggle" class="icon-btn hide-toggle" title="הסתר / הצג משקל"></button>
         <div id="hero-main" class="hero-main"></div>
         <div id="hero-sub" class="hero-sub"></div>
         <div id="hero-compare" class="hero-compare"></div>
@@ -63,6 +88,27 @@
       </section>
 
       <button id="open-entry" class="btn primary big full">➕ שקילה חדשה</button>
+
+      <section id="habits-card" class="card hidden">
+        <h3>היום</h3>
+        <div id="water-row" class="habit-row">
+          <div class="habit-head"><span>💧 מים</span><b id="water-count"></b></div>
+          <div id="water-cups" class="cups"></div>
+          <div class="btn-row">
+            <button class="btn small" data-water="-1">−</button>
+            <button class="btn small primary" data-water="1">+ כוס</button>
+          </div>
+        </div>
+        <div id="activity-row" class="habit-row">
+          <div class="habit-head"><span>🏃 פעילות גופנית</span><b id="activity-count"></b></div>
+          <div class="btn-row">
+            <button class="btn small" data-activity="-10">−10</button>
+            <button class="btn small primary" data-activity="10">+10 דק'</button>
+            <button class="btn small primary" data-activity="30">+30 דק'</button>
+          </div>
+        </div>
+        <p id="habits-week" class="muted habits-week"></p>
+      </section>
 
       <section id="forecast-card" class="card forecast-card">
         <span class="forecast-icon">🔮</span>
@@ -123,7 +169,7 @@
         <h3>כל השקילות</h3>
         <div class="table-wrap">
           <table class="history">
-            <thead><tr><th>תאריך</th><th>משקל</th><th>שינוי</th><th>הערה</th><th></th></tr></thead>
+            <thead><tr><th>תאריך</th><th>משקל</th><th>שינוי</th><th class="col-waist">מותניים</th><th>הערה</th><th></th></tr></thead>
             <tbody id="history-body"></tbody>
           </table>
         </div>
@@ -170,6 +216,52 @@
       </section>
 
       <section class="card">
+        <h3>⏰ תזכורות לשקילה</h3>
+        <p class="muted">באילו ימים להזכיר? אין תזכורות בשבת ובחגים.</p>
+        <div id="reminder-days" class="day-picker"></div>
+        <div class="form">
+          <label>שעה
+            <input type="time" id="reminder-time">
+          </label>
+          <label class="check"><input type="checkbox" id="diaspora"> אני בחו"ל (יום טוב שני)</label>
+        </div>
+        <p class="muted small-text">התזכורת מופיעה כשפותחים את האפליקציה. כדי לקבל תזכורת גם כשהאפליקציה סגורה, אפשר להוסיף אותה ליומן בטלפון (Google Calendar וכו'):</p>
+        <button id="ics-btn" class="btn">📅 הוסף תזכורות ליומן</button>
+      </section>
+
+      <section class="card">
+        <h3>📏 מדדים נוספים</h3>
+        <div class="form">
+          <label class="check"><input type="checkbox" id="track-waist"> היקף מותניים (בכל שקילה)</label>
+          <label class="check"><input type="checkbox" id="track-water"> שתיית מים</label>
+          <label id="water-goal-label">יעד כוסות ביום
+            <input type="number" id="water-goal" min="1" max="20" step="1" inputmode="numeric">
+          </label>
+          <label class="check"><input type="checkbox" id="track-activity"> פעילות גופנית</label>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>🔒 פרטיות</h3>
+        <div class="form">
+          <label class="check"><input type="checkbox" id="hide-weight"> הסתר את המשקל עצמו (מציג רק שינויים)</label>
+        </div>
+        <p id="pin-status" class="muted"></p>
+        <div class="btn-row">
+          <button id="pin-set" class="btn">הגדר קוד</button>
+          <button id="pin-remove" class="btn hidden">הסר קוד</button>
+          <button id="pin-lock" class="btn hidden">נעל עכשיו</button>
+        </div>
+        <p class="muted small-text">הקוד מונע ממי שמחזיק את המכשיר לראות את הנתונים בקלות. זו לא הצפנה.</p>
+      </section>
+
+      <section class="card" id="install-card">
+        <h3>📲 התקנה כאפליקציה</h3>
+        <button id="install-btn" class="btn primary hidden">התקן אפליקציה</button>
+        <p id="install-help" class="muted small-text"></p>
+      </section>
+
+      <section class="card">
         <h3>גיבוי נתונים</h3>
         <p class="muted">הנתונים נשמרים רק בדפדפן הזה. מומלץ לשמור גיבוי מדי פעם.</p>
         <div class="btn-row">
@@ -198,6 +290,9 @@
         </label>
         <label>משקל (ק"ג)
           <input type="number" name="weight" step="0.1" min="20" max="400" inputmode="decimal" required>
+        </label>
+        <label id="waist-label">היקף מותניים בס"מ (לא חובה)
+          <input type="number" name="waist" step="0.5" min="40" max="250" inputmode="decimal">
         </label>
         <label>הערה (לא חובה)
           <input type="text" name="note" maxlength="120" placeholder='למשל: "התחלתי ללכת ברגל"'>
