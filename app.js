@@ -14,6 +14,9 @@ function loadData() {
       achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {},
       daily: data.daily && typeof data.daily === 'object' ? data.daily : {},
       prefs: { ...defaultPrefs(), ...(data.prefs || {}) },
+      deleted: data.deleted && typeof data.deleted === 'object' ? data.deleted : {},
+      settingsUpdatedAt: data.settingsUpdatedAt || 0,
+      prefsUpdatedAt: data.prefsUpdatedAt || 0,
     };
   } catch (e) {
     return emptyState();
@@ -21,7 +24,7 @@ function loadData() {
 }
 
 function emptyState() {
-  return { settings: null, entries: [], achieved: {}, daily: {}, prefs: defaultPrefs() };
+  return { settings: null, entries: [], achieved: {}, daily: {}, prefs: defaultPrefs(), deleted: {}, settingsUpdatedAt: 0, prefsUpdatedAt: 0 };
 }
 
 function defaultPrefs() {
@@ -38,8 +41,14 @@ function defaultPrefs() {
   };
 }
 
-function saveData() {
+// שמירה במכשיר בלבד
+function saveLocal() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+// שמירה במכשיר + סנכרון לענן (אם מחובר)
+function saveData() {
+  saveLocal();
+  if (typeof scheduleSync === 'function') scheduleSync();
 }
 
 let state = loadData();
@@ -636,9 +645,9 @@ function submitEntry(ev) {
   const prevMilestones = computeMilestones(state.settings);
   if (id) {
     const e = state.entries.find((x) => x.id === id);
-    Object.assign(e, { date, weight, note, waist });
+    Object.assign(e, { date, weight, note, waist, updatedAt: Date.now() });
   } else {
-    state.entries.push({ id: uid(), date, weight, note, waist });
+    state.entries.push({ id: uid(), date, weight, note, waist, updatedAt: Date.now() });
   }
   saveData();
   closeEntry();
@@ -680,6 +689,9 @@ function renderAll() {
   const hasSetup = !!state.settings;
   $('#setup-view').classList.toggle('hidden', hasSetup || locked);
   $('#app-view').classList.toggle('hidden', !hasSetup || locked);
+  const syncCard = $('#sync-card');
+  const slot = hasSetup ? $('#settings-sync-slot') : $('#setup-sync-slot');
+  if (syncCard && syncCard.parentElement !== slot) slot.appendChild(syncCard);
   if (!hasSetup || locked) return;
   syncAchievements();
   renderDashboard();
@@ -722,10 +734,17 @@ function importData(file) {
       if (!s || !s.startDate || typeof s.startWeight !== 'number' || !Array.isArray(data.entries)) throw new Error();
       const entries = data.entries
         .filter((e) => e && typeof e.date === 'string' && typeof e.weight === 'number')
-        .map((e) => ({ id: e.id || uid(), date: e.date, weight: e.weight, note: String(e.note || ''), waist: typeof e.waist === 'number' ? e.waist : null }));
+        .map((e) => ({ id: e.id || uid(), date: e.date, weight: e.weight, note: String(e.note || ''), waist: typeof e.waist === 'number' ? e.waist : null, updatedAt: Date.now() }));
       if (!confirm(`לשחזר גיבוי עם ${entries.length} שקילות? הנתונים הנוכחיים יוחלפו.`)) return;
+      // שקילות שקיימות עכשיו ולא נמצאות בגיבוי נמחקות (גם בענן)
+      const deleted = { ...state.deleted };
+      const keep = new Set(entries.map((e) => e.id));
+      state.entries.forEach((e) => { if (!keep.has(e.id)) deleted[e.id] = Date.now(); });
       state = {
         settings: s,
+        settingsUpdatedAt: Date.now(),
+        prefsUpdatedAt: Date.now(),
+        deleted,
         entries,
         achieved: data.achieved && typeof data.achieved === 'object' ? data.achieved : {},
         daily: data.daily && typeof data.daily === 'object' ? data.daily : {},
@@ -809,6 +828,7 @@ function renderPrefs() {
 
 function savePrefs(changes) {
   Object.assign(state.prefs, changes);
+  if (Object.keys(changes).some((k) => k !== 'pinHash' && k !== 'hideWeight')) state.prefsUpdatedAt = Date.now();
   saveData();
   renderPrefs();
   renderAll();
@@ -865,6 +885,7 @@ function updateToday(changes) {
   const next = {
     water: Math.max(0, Math.min(30, cur.water + (changes.water || 0))),
     activity: Math.max(0, Math.min(600, cur.activity + (changes.activity || 0))),
+    u: Date.now(),
   };
   state.daily[t] = next;
   saveData();
@@ -937,6 +958,7 @@ $('#setup-form').addEventListener('submit', (ev) => {
   const s = readSettingsForm(ev.target, $('#setup-error'));
   if (!s) return;
   state.settings = s;
+  state.settingsUpdatedAt = Date.now();
   saveData();
   renderAll();
   showTab('dashboard');
@@ -948,8 +970,10 @@ $('#settings-form').addEventListener('submit', (ev) => {
   if (!s) return;
   const early = state.entries.filter((e) => e.date < s.startDate).length;
   if (early && !confirm(`יש ${early} שקילות לפני תאריך ההתחלה החדש. הן יימחקו. להמשיך?`)) return;
+  state.entries.filter((e) => e.date < s.startDate).forEach((e) => (state.deleted[e.id] = Date.now()));
   state.entries = state.entries.filter((e) => e.date >= s.startDate);
   state.settings = s;
+  state.settingsUpdatedAt = Date.now();
   saveData();
   renderAll();
   toast('ההגדרות נשמרו ✔');
@@ -971,6 +995,7 @@ $('#history-body').addEventListener('click', (ev) => {
     const e = state.entries.find((x) => x.id === btn.dataset.del);
     if (e && confirm(`למחוק את השקילה מ-${fmtDate(e.date)} (${fmtW(e.weight)} ק"ג)?`)) {
       state.entries = state.entries.filter((x) => x.id !== e.id);
+      state.deleted[e.id] = Date.now();
       saveData();
       renderAll();
     }
@@ -983,12 +1008,18 @@ $('#import-file').addEventListener('change', (ev) => {
   if (ev.target.files[0]) importData(ev.target.files[0]);
   ev.target.value = '';
 });
-$('#reset-btn').addEventListener('click', () => {
-  if (confirm('למחוק את כל הנתונים? אי אפשר לבטל את הפעולה.')) {
-    localStorage.removeItem(STORAGE_KEY);
-    state = emptyState();
-    renderAll();
+$('#reset-btn').addEventListener('click', async () => {
+  if (!confirm('למחוק את כל הנתונים? אי אפשר לבטל את הפעולה.')) return;
+  if (typeof isSignedIn === 'function' && isSignedIn()) {
+    if (confirm('למחוק גם את הנתונים בענן?\n\nאישור = למחוק גם מהענן (מכל המכשירים)\nביטול = למחוק רק מהמכשיר הזה ולהתנתק')) {
+      try { await deleteCloudData(); } catch (e) { return alert('לא הצלחתי למחוק מהענן. בדוק את החיבור לאינטרנט ונסה שוב.'); }
+    }
+    await signOut(true);
   }
+  localStorage.removeItem(STORAGE_KEY);
+  state = emptyState();
+  renderAll();
+  toast('כל הנתונים נמחקו מהמכשיר.');
 });
 
 // תזכורות ומדדים
@@ -1058,9 +1089,11 @@ $('#lock-form').addEventListener('submit', (ev) => {
   }
 });
 $('#forgot-pin').addEventListener('click', () => {
-  alert('אין דרך לשחזר את הקוד. האפשרות היחידה היא למחוק את כל הנתונים ולהתחיל מחדש. אם שמרת קובץ גיבוי, אפשר לשחזר ממנו אחר כך.');
+  alert('אין דרך לשחזר את הקוד. האפשרות היחידה היא למחוק את הנתונים מהמכשיר ולהתחיל מחדש. אם הנתונים מסונכרנים לענן, אפשר להחזיר אותם אחר כך: נכנסים שוב עם המייל. אפשר גם לשחזר מקובץ גיבוי.');
   if (confirm('למחוק את כל הנתונים ולהתחיל מחדש?') && confirm('בטוח? אי אפשר לבטל את הפעולה.')) {
     localStorage.removeItem(STORAGE_KEY);
+    // גם יוצאים מהחשבון: כדי לקבל את הנתונים מהענן צריך להיכנס שוב עם המייל
+    if (typeof signOut === 'function') signOut(true);
     state = emptyState();
     unlocked = false;
     renderAll();

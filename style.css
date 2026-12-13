@@ -254,3 +254,8 @@ body {
 .day-picker button { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--border); background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
 .day-picker button.on { background: var(--primary); border-color: var(--primary); color: #fff; }
 .day-picker button:disabled { opacity: .35; cursor: not-allowed; }
+
+/* ===== סנכרון ===== */
+.sync-indicator { font-size: 1rem; margin-inline-start: 6px; cursor: default; }
+.center { text-align: center; }
+#setup-sync-slot .sync-card { margin-top: 0; }

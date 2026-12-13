@@ -1,7 +1,7 @@
 // שומר את קבצי האפליקציה כדי שתעבוד גם בלי אינטרנט.
 // כשמעדכנים קבצים, מעלים את מספר הגרסה כדי שהטלפון יוריד אותם מחדש.
-const CACHE = 'weight-tracker-v3';
-const FILES = ['./', './index.html', './style.css', './app.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'weight-tracker-v4';
+const FILES = ['./', './index.html', './style.css', './app.js', './sync.js', './config.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -18,6 +18,8 @@ self.addEventListener('activate', (e) => {
 // קודם מנסים מהרשת (כדי לקבל עדכונים), ואם אין אינטרנט - מהמטמון
 self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET') return;
+  // רק קבצי האפליקציה עצמה. בקשות לענן (Supabase) לא נשמרות במטמון.
+  if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

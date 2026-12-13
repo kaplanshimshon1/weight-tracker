@@ -14,7 +14,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>⚖️ מעקב משקל</h1>
+    <h1>⚖️ מעקב משקל <span id="sync-indicator" class="sync-indicator hidden"></span></h1>
   </header>
 
   <!-- מסך נעילה -->
@@ -56,6 +56,8 @@
         <button type="submit" class="btn primary big">יאללה, מתחילים!</button>
       </form>
     </section>
+    <p class="muted center">כבר יש לך חשבון בענן? היכנס כדי להחזיר את הנתונים:</p>
+    <div id="setup-sync-slot"></div>
   </main>
 
   <!-- אפליקציה ראשית -->
@@ -215,6 +217,8 @@
         </form>
       </section>
 
+      <div id="settings-sync-slot"></div>
+
       <section class="card">
         <h3>⏰ תזכורות לשקילה</h3>
         <p class="muted">באילו ימים להזכיר? אין תזכורות בשבת ובחגים.</p>
@@ -306,9 +310,47 @@
     </div>
   </div>
 
+  <!-- כרטיס סנכרון: עובר בין מסך ההתחלה למסך ההגדרות -->
+  <section id="sync-card" class="card sync-card">
+    <h3>☁️ סנכרון לענן</h3>
+    <div id="sync-not-configured" class="hidden">
+      <p class="muted">הסנכרון עוד לא הוגדר. הנתונים נשמרים רק במכשיר הזה.</p>
+    </div>
+    <div id="sync-signed-out" class="hidden">
+      <p class="muted small-text">נכנסים עם המייל, והנתונים נשמרים בענן ומסונכרנים בין הטלפון למחשב. אין סיסמה: בכל כניסה מקבלים קוד במייל.</p>
+      <form id="sync-email-form" class="form">
+        <label>מייל
+          <input type="email" name="email" autocomplete="email" inputmode="email" dir="ltr" placeholder="name@example.com">
+        </label>
+        <button type="submit" class="btn primary">שלח לי קוד כניסה</button>
+      </form>
+      <div id="sync-code-step" class="hidden">
+        <p class="small-text">📧 נשלח מייל אל <b id="sync-sent-to" dir="ltr"></b>. הכנס את הקוד שבמייל, או לחץ על הקישור שבו.</p>
+        <form id="sync-code-form" class="form">
+          <input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10" class="pin-input" placeholder="קוד">
+          <div class="btn-row">
+            <button type="submit" class="btn primary">כניסה</button>
+            <button type="button" id="sync-change-email" class="btn">מייל אחר / שלח שוב</button>
+          </div>
+        </form>
+      </div>
+      <p class="form-error" id="sync-error"></p>
+    </div>
+    <div id="sync-signed-in" class="hidden">
+      <p>מחובר בתור <b id="sync-email" dir="ltr"></b></p>
+      <p id="sync-status" class="muted small-text"></p>
+      <div class="btn-row">
+        <button id="sync-now" class="btn">🔄 סנכרן עכשיו</button>
+        <button id="sync-logout" class="btn">התנתק</button>
+      </div>
+    </div>
+  </section>
+
   <div id="toast" class="toast hidden"></div>
   <canvas id="confetti" class="confetti"></canvas>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
+  <script src="sync.js"></script>
 </body>
 </html>
