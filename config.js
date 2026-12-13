@@ -4,5 +4,5 @@
 // אם שני הערכים ריקים, האפליקציה עובדת בלי סנכרון.
 window.WT_CONFIG = {
   SUPABASE_URL: 'https://atufbdrgscuidosgtrpt.supabase.co',
-  SUPABASE_ANON_KEY: '',
+  SUPABASE_ANON_KEY: 'sb_publishable_5eCFxrojtTFx5ZnNvU8pOA_wDddv5Wf',
 };

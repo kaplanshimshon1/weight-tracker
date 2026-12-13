@@ -1,6 +1,6 @@
 // שומר את קבצי האפליקציה כדי שתעבוד גם בלי אינטרנט.
 // כשמעדכנים קבצים, מעלים את מספר הגרסה כדי שהטלפון יוריד אותם מחדש.
-const CACHE = 'weight-tracker-v5';
+const CACHE = 'weight-tracker-v6';
 const FILES = ['./', './index.html', './style.css', './app.js', './sync.js', './config.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
