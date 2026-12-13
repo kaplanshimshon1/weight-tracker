@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2e9e6b">
+  <title>מעקב משקל</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>⚖️ מעקב משקל</h1>
+  </header>
+
+  <!-- מסך הגדרה ראשונית -->
+  <main id="setup-view" class="view hidden">
+    <section class="card">
+      <h2>ברוך הבא! בוא נתחיל 👋</h2>
+      <p class="muted">ממלאים את הפרטים פעם אחת. אפשר לשנות אותם אחר כך בהגדרות.</p>
+      <form id="setup-form" class="form" novalidate>
+        <label>תאריך התחלת הדיאטה *
+          <input type="date" name="startDate" required>
+        </label>
+        <label>משקל התחלתי (ק"ג) *
+          <input type="number" name="startWeight" step="0.1" min="20" max="400" inputmode="decimal" required>
+        </label>
+        <label>משקל יעד (ק"ג)
+          <input type="number" name="goalWeight" step="0.1" min="20" max="400" inputmode="decimal">
+        </label>
+        <label>תאריך יעד
+          <input type="date" name="goalDate">
+        </label>
+        <label>גובה (ס"מ)
+          <input type="number" name="height" step="1" min="100" max="250" inputmode="numeric">
+        </label>
+        <p class="form-error" id="setup-error"></p>
+        <button type="submit" class="btn primary big">יאללה, מתחילים!</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- אפליקציה ראשית -->
+  <div id="app-view" class="hidden">
+    <nav class="tabs">
+      <button class="tab active" data-tab="dashboard">לוח בקרה</button>
+      <button class="tab" data-tab="history">היסטוריה</button>
+      <button class="tab" data-tab="settings">הגדרות</button>
+    </nav>
+
+    <!-- לוח בקרה -->
+    <main id="tab-dashboard" class="view">
+      <section class="hero card">
+        <div id="hero-main" class="hero-main"></div>
+        <div id="hero-sub" class="hero-sub"></div>
+      </section>
+
+      <button id="open-entry" class="btn primary big full">➕ שקילה חדשה</button>
+
+      <section class="stat-cards">
+        <div class="card stat"><span class="stat-label">משקל נוכחי</span><span id="stat-current" class="stat-value"></span></div>
+        <div class="card stat"><span class="stat-label">נשאר ליעד</span><span id="stat-remaining" class="stat-value"></span></div>
+        <div class="card stat"><span class="stat-label">התקדמות</span><span id="stat-percent" class="stat-value"></span></div>
+      </section>
+
+      <section class="card" id="progress-card">
+        <div class="progress-labels"><span id="progress-start"></span><span id="progress-goal"></span></div>
+        <div class="progress"><div id="progress-bar" class="progress-bar"></div></div>
+      </section>
+
+      <section class="card">
+        <h3>המשקל שלי לאורך זמן</h3>
+        <div id="chart" class="chart"></div>
+        <div class="legend">
+          <span><i class="lg lg-actual"></i>שקילות</span>
+          <span><i class="lg lg-trend"></i>מגמה (ממוצע 7 ימים)</span>
+          <span id="legend-goal"><i class="lg lg-goal"></i>יעד</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <h3>נתונים</h3>
+        <ul id="stats-list" class="stats-list"></ul>
+      </section>
+    </main>
+
+    <!-- היסטוריה -->
+    <main id="tab-history" class="view hidden">
+      <section class="card">
+        <h3>כל השקילות</h3>
+        <div class="table-wrap">
+          <table class="history">
+            <thead><tr><th>תאריך</th><th>משקל</th><th>שינוי</th><th>הערה</th><th></th></tr></thead>
+            <tbody id="history-body"></tbody>
+          </table>
+        </div>
+        <p id="history-empty" class="muted hidden">עדיין אין שקילות. לחץ על "שקילה חדשה" בלוח הבקרה.</p>
+      </section>
+    </main>
+
+    <!-- הגדרות -->
+    <main id="tab-settings" class="view hidden">
+      <section class="card">
+        <h3>פרטי הדיאטה</h3>
+        <form id="settings-form" class="form" novalidate>
+          <label>תאריך התחלת הדיאטה *
+            <input type="date" name="startDate" required>
+          </label>
+          <label>משקל התחלתי (ק"ג) *
+            <input type="number" name="startWeight" step="0.1" min="20" max="400" inputmode="decimal" required>
+          </label>
+          <label>משקל יעד (ק"ג)
+            <input type="number" name="goalWeight" step="0.1" min="20" max="400" inputmode="decimal">
+          </label>
+          <label>תאריך יעד
+            <input type="date" name="goalDate">
+          </label>
+          <label>גובה (ס"מ)
+            <input type="number" name="height" step="1" min="100" max="250" inputmode="numeric">
+          </label>
+          <p class="form-error" id="settings-error"></p>
+          <button type="submit" class="btn primary">שמור</button>
+        </form>
+      </section>
+
+      <section class="card">
+        <h3>גיבוי נתונים</h3>
+        <p class="muted">הנתונים נשמרים רק בדפדפן הזה. מומלץ לשמור גיבוי מדי פעם.</p>
+        <div class="btn-row">
+          <button id="export-btn" class="btn">⬇️ הורד גיבוי</button>
+          <label class="btn">⬆️ שחזר מגיבוי<input id="import-file" type="file" accept="application/json,.json" hidden></label>
+        </div>
+      </section>
+
+      <section class="card danger-zone">
+        <h3>איפוס</h3>
+        <p class="muted">מוחק את כל הנתונים ומתחיל מחדש.</p>
+        <button id="reset-btn" class="btn danger">מחק הכל</button>
+      </section>
+    </main>
+  </div>
+
+  <!-- חלון הזנת שקילה -->
+  <div id="entry-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="entry-title">
+    <div class="modal-box card">
+      <h3 id="entry-title">שקילה חדשה</h3>
+      <form id="entry-form" class="form" novalidate>
+        <input type="hidden" name="entryId">
+        <label>תאריך
+          <input type="date" name="date" required>
+        </label>
+        <label>משקל (ק"ג)
+          <input type="number" name="weight" step="0.1" min="20" max="400" inputmode="decimal" required>
+        </label>
+        <label>הערה (לא חובה)
+          <input type="text" name="note" maxlength="120" placeholder='למשל: "התחלתי ללכת ברגל"'>
+        </label>
+        <p class="form-error" id="entry-error"></p>
+        <div class="btn-row">
+          <button type="submit" class="btn primary">שמור</button>
+          <button type="button" class="btn" id="entry-cancel">ביטול</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
