@@ -288,13 +288,31 @@
 
     <!-- הישגים -->
     <main id="tab-achievements" class="view hidden">
-      <section class="card">
-        <h3><i data-i="trophy"></i> ההישגים שלי <span id="ach-count" class="muted"></span></h3>
-        <div id="ach-grid" class="ach-grid"></div>
+      <section class="card trophy-hero">
+        <span class="spark s1">✨</span><span class="spark s2">⭐</span><span class="spark s3">✨</span><span class="spark s4">🎉</span>
+        <div class="th-top">
+          <div class="th-trophy"><span>🏆</span></div>
+          <div class="th-text">
+            <small>הרמה שלך</small>
+            <h2 id="ach-level"></h2>
+            <p id="ach-count"></p>
+          </div>
+        </div>
+        <div class="th-bar"><div id="ach-level-bar"></div></div>
+        <small id="ach-level-next" class="th-next"></small>
+        <div id="ach-cats" class="th-cats"></div>
       </section>
+
+      <section class="card next-card" id="ach-next-card">
+        <h3><span class="h-ic gold"><i data-i="spark"></i></span> הבא בתור</h3>
+        <div id="ach-next"></div>
+      </section>
+
+      <div id="ach-grid"></div>
+
       <section class="card">
-        <h3><i data-i="flag"></i> יעדי ביניים</h3>
-        <ul id="milestone-list" class="stats-list"></ul>
+        <h3><span class="h-ic accent"><i data-i="flag"></i></span> יעדי ביניים</h3>
+        <div id="milestone-list" class="ms-path"></div>
       </section>
     </main>
 

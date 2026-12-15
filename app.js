@@ -567,32 +567,126 @@ function syncAchievements() {
   return fresh;
 }
 
+// קטגוריות, צבעים ומדדי התקדמות להישגים
+const ACH_CATS = [
+  { id: 'weight', name: 'ירידה במשקל', emoji: '⚖️', ids: ['kg1', 'kg3', 'kg5', 'kg10', 'kg15', 'kg20', 'pct5', 'pct10', 'half', 'goal'] },
+  { id: 'habit', name: 'התמדה', emoji: '🔥', ids: ['first', 'days30', 'days100', 'entries10', 'entries50', 'streak4', 'streak12'] },
+  { id: 'food', name: 'יומן אוכל', emoji: '🍽️', ids: ['food1', 'food7'] },
+  { id: 'act', name: 'פעילות', emoji: '💪', ids: ['act1', 'act10', 'walk600', 'stairs100', 'stairs500', 'weights10', 'weekgoal'] },
+];
+const ACH_GOALS = {
+  first: ['entries', 1], kg1: ['lost', 1], kg3: ['lost', 3], kg5: ['lost', 5], kg10: ['lost', 10], kg15: ['lost', 15], kg20: ['lost', 20],
+  pct5: ['pct', 5], pct10: ['pct', 10], half: ['goalPct', 50], goal: ['goalPct', 100],
+  days30: ['days', 30], days100: ['days', 100], entries10: ['entries', 10], entries50: ['entries', 50], streak4: ['streak', 4], streak12: ['streak', 12],
+  food1: ['foodEntries', 1], food7: ['foodDays', 7], act1: ['activities', 1], act10: ['activities', 10],
+  walk600: ['walkMinutes', 600], stairs100: ['floors', 100], stairs500: ['floors', 500], weights10: ['weightSessions', 10],
+};
+const ACH_UNITS = {
+  lost: (n) => `${fmtKg(n)} ק"ג`, pct: (n) => `${fmtKg(n)}%`, goalPct: (n) => `${Math.ceil(n)}% מהדרך`, days: (n) => `${Math.ceil(n)} ימים`,
+  entries: (n) => `${Math.ceil(n)} שקילות`, streak: (n) => `${Math.ceil(n)} שבועות`, foodEntries: (n) => `${Math.ceil(n)} רישומים`,
+  foodDays: (n) => `${Math.ceil(n)} ימי תיעוד`, activities: (n) => `${Math.ceil(n)} פעילויות`, walkMinutes: (n) => `${Math.ceil(n)} דק' הליכה`,
+  floors: (n) => `${Math.ceil(n)} קומות`, weightSessions: (n) => `${Math.ceil(n)} אימונים`,
+};
+const LEVELS = ['מתחיל', 'בדרך', 'מתמיד', 'חזק', 'אלוף', 'מקצוען', 'אגדה'];
+const LEVEL_SIZE = 4;
+
+function achProgress(a, c) {
+  if (state.achieved[a.id]) return { frac: 1, left: '' };
+  const g = ACH_GOALS[a.id];
+  if (!g) return { frac: 0, left: '' };
+  const [key, target] = g;
+  const v = Math.max(0, Number(c[key]) || 0);
+  return { frac: Math.min(0.99, v / target), left: `עוד ${ACH_UNITS[key](target - v)}` };
+}
+const achCat = (id) => ACH_CATS.find((k) => k.ids.includes(id)) || ACH_CATS[1];
+
 function renderAchievements() {
+  const c = achievementContext();
   const got = ACHIEVEMENTS.filter((a) => state.achieved[a.id]).length;
-  $('#ach-count').textContent = `(${got} מתוך ${ACHIEVEMENTS.length})`;
-  $('#ach-grid').innerHTML = ACHIEVEMENTS.map((a) => {
-    const d = state.achieved[a.id];
-    return `<div class="ach ${d ? 'unlocked' : 'locked'}">
-      <div class="icon">${a.icon}</div>
-      <div class="name">${a.name}</div>
-      <div class="desc">${a.desc}</div>
-      ${d ? `<div class="desc">✔ ${fmtDate(d)}</div>` : ''}
-    </div>`;
+  const lvl = Math.min(LEVELS.length - 1, Math.floor(got / LEVEL_SIZE));
+  const inLvl = got - lvl * LEVEL_SIZE;
+  const isMax = lvl === LEVELS.length - 1;
+  $('#ach-level').textContent = `רמה ${lvl + 1} · ${LEVELS[lvl]}`;
+  $('#ach-count').textContent = `אספת ${got} מתוך ${ACHIEVEMENTS.length} הישגים`;
+  requestAnimationFrame(() => { $('#ach-level-bar').style.width = `${isMax ? 100 : (inLvl / LEVEL_SIZE) * 100}%`; });
+  const toNext = LEVEL_SIZE - inLvl;
+  $('#ach-level-next').textContent = inLvl === 0 && got > 0 && !isMax ? `עלית לרמה ${lvl + 1}! 🎉 עוד ${LEVEL_SIZE} הישגים לרמה ${lvl + 2} · ${LEVELS[lvl + 1]}` : isMax ? 'הגעת לרמה הגבוהה ביותר! 👑' : `עוד ${toNext === 1 ? 'הישג אחד' : `${toNext} הישגים`} לרמה ${lvl + 2} · ${LEVELS[lvl + 1]}`;
+  $('#ach-cats').innerHTML = ACH_CATS.map((k) => {
+    const n = k.ids.filter((id) => state.achieved[id]).length;
+    return `<span class="th-cat cat-${k.id}">${k.emoji} ${n}/${k.ids.length}</span>`;
   }).join('');
 
+  // הבא בתור: ההישגים הכי קרובים
+  const next = ACHIEVEMENTS.filter((a) => !state.achieved[a.id] && ACH_GOALS[a.id])
+    .map((a) => ({ a, ...achProgress(a, c) }))
+    .filter((x) => x.frac > 0)
+    .sort((x, y) => y.frac - x.frac)
+    .slice(0, 3);
+  $('#ach-next-card').classList.toggle('hidden', !next.length);
+  $('#ach-next').innerHTML = next.map(({ a, frac, left }) => `
+    <div class="next-row cat-${achCat(a.id).id}">
+      <span class="medal sm"><span class="emo">${a.icon}</span></span>
+      <div class="next-body">
+        <div class="row-between"><b>${a.name}</b><small class="muted">${Math.round(frac * 100)}%</small></div>
+        <div class="b-prog"><i style="width:${frac * 100}%"></i></div>
+        <small class="muted">${left}</small>
+      </div>
+    </div>`).join('');
+
+  // לוח המדליות לפי קטגוריות
+  $('#ach-grid').innerHTML = ACH_CATS.map((k) => {
+    const list = k.ids.map((id) => ACHIEVEMENTS.find((a) => a.id === id)).filter(Boolean);
+    const n = list.filter((a) => state.achieved[a.id]).length;
+    return `<section class="card ach-cat cat-${k.id}">
+      <div class="cat-head"><span class="cat-emo">${k.emoji}</span><h3>${k.name}</h3><span class="cat-count">${n}/${list.length}</span></div>
+      <div class="badge-grid">${list.map((a) => {
+        const d = state.achieved[a.id];
+        const pr = achProgress(a, c);
+        return `<button type="button" class="badge ${d ? 'unlocked' : 'locked'}" data-ach="${a.id}">
+          <span class="medal"><span class="emo">${a.icon}</span>${d ? '' : `<span class="lock">${ic('lock')}</span>`}</span>
+          <b>${a.name}</b>
+          ${d ? `<small class="b-date">${fmtDate(d)}</small>`
+              : `<span class="b-prog"><i style="width:${pr.frac * 100}%"></i></span>`}
+        </button>`;
+      }).join('')}</div>
+    </section>`;
+  }).join('');
+
+  // יעדי ביניים: מסלול
   const s = state.settings;
   const ms = computeMilestones(s);
   const lowest = Math.min(...series().map((p) => p.weight));
-  const items = ms.map((w) => [w, `יעד ביניים`]);
-  if (s.goalWeight != null && s.goalWeight < s.startWeight) items.push([s.goalWeight, '🏁 יעד סופי']);
+  const items = ms.map((w) => [w, 'יעד ביניים', false]);
+  if (s.goalWeight != null && s.goalWeight < s.startWeight) items.push([s.goalWeight, 'היעד הסופי', true]);
+  let nextMarked = false;
   $('#milestone-list').innerHTML = items.length
-    ? items.map(([w, label]) => {
+    ? items.map(([w, label, isGoal]) => {
         const done = lowest <= w + 0.001;
-        const wTxt = state.prefs.hideWeight ? `מינוס ${fmtKg(s.startWeight - w)}` : fmtKg(w);
-        return `<li><span>${done ? '✅' : '⬜'} ${label}: ${wTxt} ק"ג</span><b>${done ? 'הושג' : `עוד ${fmtKg(lowest - w)} ק"ג`}</b></li>`;
+        const isNext = !done && !nextMarked;
+        if (isNext) nextMarked = true;
+        const wTxt = state.prefs.hideWeight ? `מינוס ${fmtKg(s.startWeight - w)} ק"ג` : `${fmtKg(w)} ק"ג`;
+        const status = done ? 'הושג! 🎉' : `עוד ${fmtKg(lowest - w)} ק"ג`;
+        return `<div class="ms-item ${done ? 'done' : ''} ${isNext ? 'next' : ''} ${isGoal ? 'goal' : ''}">
+          <span class="ms-dot">${done ? ic('check') : isGoal ? '🏁' : ''}</span>
+          <div class="ms-body"><b>${wTxt}</b><small>${isNext ? 'הבא בתור · ' : ''}${label}</small></div>
+          <span class="ms-status">${status}</span>
+        </div>`;
       }).join('')
-    : '<li class="muted">לא הוגדרו יעדי ביניים. אפשר להגדיר במסך ההגדרות.</li>';
+    : '<p class="muted">לא הוגדרו יעדי ביניים. אפשר להגדיר במסך ההגדרות.</p>';
 }
+
+$('#ach-grid').addEventListener('click', (ev) => {
+  const b = ev.target.closest('[data-ach]');
+  if (!b) return;
+  const a = ACHIEVEMENTS.find((x) => x.id === b.dataset.ach);
+  const d = state.achieved[a.id];
+  b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop');
+  if (d) { confetti(); toast(`${a.icon} ${a.name}: ${a.desc}. הושג ב-${fmtDate(d)}`); }
+  else {
+    const pr = achProgress(a, achievementContext());
+    toast(`🔒 ${a.name}: ${a.desc}${pr.left ? ` · ${pr.left}` : ''}`);
+  }
+});
 
 /* ===== קונפטי ===== */
 function confetti() {
