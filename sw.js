@@ -1,6 +1,6 @@
 // שומר את קבצי האפליקציה כדי שתעבוד גם בלי אינטרנט.
-// כשמעדכנים קבצים, מעלים את מספר הגרסה כדי שהטלפון יוריד אותם מחדש.
-const CACHE = 'weight-tracker-v10';
+// כשמעדכנים קבצים, מעלים את מספר הגרסה כאן וגם את ?v= ב-index.html.
+const CACHE = 'weight-tracker-v11';
 const FILES = ['./', './index.html', './style.css', './icons.js', './app.js', './journal.js', './sync.js', './main.js', './config.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './fonts/heebo-hebrew.woff2', './fonts/heebo-latin.woff2'];
 
 self.addEventListener('install', (e) => {
@@ -21,8 +21,10 @@ self.addEventListener('fetch', (e) => {
   // רק קבצי האפליקציה עצמה. בקשות לענן (Supabase) לא נשמרות במטמון.
   if (new URL(e.request.url).origin !== self.location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // no-cache: תמיד בודקים מול השרת, כדי שלא יתערבבו קבצים ישנים וחדשים
+    fetch(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })
       .then((res) => {
+        if (!res.ok) return res;
         const copy = res.clone();
         caches.open(CACHE).then((c) => c.put(e.request, copy));
         return res;
