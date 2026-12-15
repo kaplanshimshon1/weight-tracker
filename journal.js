@@ -113,9 +113,6 @@ function renderTodaySummary() {
   $('#today-food').textContent = nFood ? `רשמת ${nFood} ${nFood === 1 ? 'פריט' : 'פריטים'} היום` : 'מה אכלתי היום?';
   const acts = activitiesOn(t);
   const mins = acts.reduce((s, a) => s + activityMinutes(a), 0);
-  $('#today-activity').textContent = acts.length
-    ? `${acts.map((a) => ACT_TYPES[a.type].name).join(', ')} · ${mins ? mins + ' דק\'' : 'נרשם'}`
-    : 'הוסף פעילות';
   const r = ratingOn(t);
   $('#today-rating').textContent = r ? RATINGS[r][0] : '';
   const goal = state.prefs.activityGoal;
@@ -124,8 +121,7 @@ function renderTodaySummary() {
   setDayRing('food', nFood ? Math.max(mains.size, 1) / 3 : 0, 351.9);
   setDayRing('act', mins / Math.max(1, Math.round(goal / 7)), 163.4);
   const wm = weekMinutes(weekIndex(t));
-  $('#week-goal-text').textContent = `${wm} / ${goal} דק'${wm >= goal ? ' ✔' : ''}`;
-  $('#week-goal-bar').style.width = `${Math.min(100, (wm / goal) * 100)}%`;
+  $('#today-activity').textContent = `${mins ? `היום ${mins} דק'` : 'היום: עוד לא'} · שבוע ${wm}/${goal}${wm >= goal ? ' ✔' : ''}`;
 }
 
 /* ---------- יומן ---------- */

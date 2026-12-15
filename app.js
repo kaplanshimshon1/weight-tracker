@@ -299,8 +299,9 @@ function renderDashboard() {
   const streak = $('#hero-streak');
   streak.classList.toggle('hidden', st.streak < 2);
   streak.innerHTML = `${ic('flame')} ${st.streak} שבועות ברצף`;
+  streak.title = 'שבועות ברצף של שקילות';
+  $('#hero-compare').classList.toggle('hidden', !cmp);
   const achN = ACHIEVEMENTS.filter((a) => state.achieved[a.id]).length;
-  $('#ach-chip').innerHTML = `${ic('award')} ${achN} הישגים`;
   $('#ach-count-link').textContent = `${achN} מתוך ${ACHIEVEMENTS.length} הישגים`;
   $('#chart-goal-label').textContent = st.hasGoal ? (state.prefs.hideWeight ? 'יש יעד' : `יעד: ${fmtKg(s.goalWeight)}`) : '';
 
@@ -600,12 +601,40 @@ function achProgress(a, c) {
 }
 const achCat = (id) => ACH_CATS.find((k) => k.ids.includes(id)) || ACH_CATS[1];
 
-function renderAchievements() {
-  const c = achievementContext();
+function achLevel() {
   const got = ACHIEVEMENTS.filter((a) => state.achieved[a.id]).length;
   const lvl = Math.min(LEVELS.length - 1, Math.floor(got / LEVEL_SIZE));
-  const inLvl = got - lvl * LEVEL_SIZE;
-  const isMax = lvl === LEVELS.length - 1;
+  return { got, lvl, inLvl: got - lvl * LEVEL_SIZE, isMax: lvl === LEVELS.length - 1 };
+}
+function nextAchievements(c, n) {
+  return ACHIEVEMENTS.filter((a) => !state.achieved[a.id] && ACH_GOALS[a.id])
+    .map((a) => ({ a, ...achProgress(a, c) }))
+    .filter((x) => x.frac > 0)
+    .sort((x, y) => y.frac - x.frac)
+    .slice(0, n);
+}
+
+// כרטיס ההישגים במסך הבית
+function renderHomeAch(c) {
+  const { got, lvl, inLvl, isMax } = achLevel();
+  $('#ah-level').textContent = `רמה ${lvl + 1} · ${LEVELS[lvl]} · ${got}/${ACHIEVEMENTS.length}`;
+  const frac = got / ACHIEVEMENTS.length;
+  requestAnimationFrame(() => { $('#ah-ring').style.strokeDashoffset = (201.1 * (1 - Math.max(frac, 0.03))).toFixed(1); });
+  const nx = nextAchievements(c, 1)[0];
+  $('#ah-next').textContent = nx ? `הבא: ${nx.a.name} · ${nx.left}` : (isMax ? 'הגעת לרמה הגבוהה ביותר! 👑' : `עוד ${LEVEL_SIZE - inLvl} הישגים לרמה הבאה`);
+  const recent = ACHIEVEMENTS.filter((a) => state.achieved[a.id])
+    .map((a, i) => ({ a, d: state.achieved[a.id], i }))
+    .sort((x, y) => (y.d > x.d ? 1 : y.d < x.d ? -1 : y.i - x.i))
+    .slice(0, 5);
+  $('#ah-medals').innerHTML = recent.length
+    ? recent.map(({ a }) => `<span class="medal xs cat-${achCat(a.id).id}" title="${a.name}"><span class="emo">${a.icon}</span></span>`).join('')
+    : '<small class="muted">ההישג הראשון מחכה לך 🌱</small>';
+}
+
+function renderAchievements() {
+  const c = achievementContext();
+  renderHomeAch(c);
+  const { got, lvl, inLvl, isMax } = achLevel();
   $('#ach-level').textContent = `רמה ${lvl + 1} · ${LEVELS[lvl]}`;
   $('#ach-count').textContent = `אספת ${got} מתוך ${ACHIEVEMENTS.length} הישגים`;
   requestAnimationFrame(() => { $('#ach-level-bar').style.width = `${isMax ? 100 : (inLvl / LEVEL_SIZE) * 100}%`; });
@@ -617,11 +646,7 @@ function renderAchievements() {
   }).join('');
 
   // הבא בתור: ההישגים הכי קרובים
-  const next = ACHIEVEMENTS.filter((a) => !state.achieved[a.id] && ACH_GOALS[a.id])
-    .map((a) => ({ a, ...achProgress(a, c) }))
-    .filter((x) => x.frac > 0)
-    .sort((x, y) => y.frac - x.frac)
-    .slice(0, 3);
+  const next = nextAchievements(c, 3);
   $('#ach-next-card').classList.toggle('hidden', !next.length);
   $('#ach-next').innerHTML = next.map(({ a, frac, left }) => `
     <div class="next-row cat-${achCat(a.id).id}">
@@ -1160,7 +1185,7 @@ function renderHabits() {
   const logs = week.map((d) => state.daily[d]).filter(Boolean);
   const parts = [];
   if (pr.trackWater && logs.length) parts.push(`ממוצע מים: ${fmtKg(logs.reduce((a, l) => a + l.water, 0) / logs.length)} כוסות ביום`);
-  $('#habits-week').textContent = parts.length ? `7 ימים אחרונים: ${parts.join(' · ')}` : '';
+
 }
 
 function setDayRing(name, frac, len) {
@@ -1326,8 +1351,6 @@ $('#habits-card').addEventListener('click', (ev) => {
   if (b.dataset.water) updateToday({ water: Number(b.dataset.water) });
 });
 $('#reminder-btn').addEventListener('click', () => openEntry(null));
-$('#ach-chip').addEventListener('click', () => showTab('achievements'));
-$('#hero-streak').addEventListener('click', () => showTab('progress'));
 document.querySelectorAll('[data-tab-link]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tabLink)));
 $('#chart-range').addEventListener('click', (ev) => {
   const b = ev.target.closest('button[data-range]');

@@ -101,25 +101,34 @@
           <div class="hero-side">
             <div id="hero-main" class="hero-title"></div>
             <div id="hero-sub" class="hero-sub"></div>
-            <div id="hero-compare" class="hero-sub"></div>
+            <div class="hero-stats">
+              <div><b id="stat-current"></b><span>נוכחי</span></div>
+              <div><b id="stat-remaining"></b><span>נשאר ליעד</span></div>
+              <div><b id="stat-week"></b><span>השבוע</span></div>
+            </div>
           </div>
         </div>
-        <div class="hero-stats">
-          <div><b id="stat-current"></b><span>משקל נוכחי</span></div>
-          <div><b id="stat-remaining"></b><span>נשאר ליעד</span></div>
-          <div><b id="stat-week"></b><span>השבוע</span></div>
-        </div>
       </section>
 
-      <div class="chips">
-        <button id="hero-streak" class="chip chip-streak hidden"></button>
-        <button id="ach-chip" class="chip chip-ach"></button>
-      </div>
-
-      <section id="why-card" class="card why-card hidden">
-        <i data-i="quote"></i>
-        <div><span class="why-label">למה התחלתי</span><p id="why-text"></p></div>
-      </section>
+      <button type="button" id="ach-card" class="card ach-home" data-tab-link="achievements">
+        <span class="ah-head">
+          <h3>ההישגים שלי</h3>
+          <span id="hero-streak" class="mini-chip hidden"></span>
+          <i data-i="chevL" class="ah-go"></i>
+        </span>
+        <span class="ah-row">
+          <span class="ah-ring">
+            <svg viewBox="0 0 76 76"><defs><linearGradient id="ah-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset=".55" stop-color="#ec4899"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs>
+              <circle class="ah-bg" cx="38" cy="38" r="32"/><circle id="ah-ring" class="ah-fg" cx="38" cy="38" r="32" stroke-dasharray="201.1" stroke-dashoffset="201.1"/></svg>
+            <span class="ah-trophy">🏆</span>
+          </span>
+          <span class="ah-body">
+            <b id="ah-level"></b>
+            <small id="ah-next"></small>
+            <span id="ah-medals" class="ah-medals"></span>
+          </span>
+        </span>
+      </button>
 
       <section id="habits-card" class="card">
         <h3>היום שלי</h3>
@@ -149,16 +158,16 @@
             </button>
           </div>
         </div>
-        <div class="week-goal">
-          <div class="row-between"><span><i data-i="target"></i> פעילות השבוע</span><b id="week-goal-text"></b></div>
-          <div class="progress"><div id="week-goal-bar" class="progress-bar"></div></div>
-        </div>
-        <p id="habits-week" class="muted small-text habits-week"></p>
       </section>
 
       <section id="forecast-card" class="card forecast-card">
         <span class="soft-icon"><i data-i="spark"></i></span>
-        <div id="forecast-text"></div>
+        <div><div id="forecast-text"></div><div id="hero-compare" class="muted small-text"></div></div>
+      </section>
+
+      <section id="why-card" class="card why-card hidden">
+        <i data-i="quote"></i>
+        <div><span class="why-label">למה התחלתי</span><p id="why-text"></p></div>
       </section>
 
       <section class="card">
