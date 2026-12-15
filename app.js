@@ -913,7 +913,7 @@ function submitEntry(ev) {
 }
 
 /* ===== ניווט ===== */
-const TAB_TITLES = { journal: 'יומן', progress: 'התקדמות', achievements: 'הישגים', settings: 'הגדרות' };
+const TAB_TITLES = { journal: 'יומן', progress: 'התקדמות', achievements: 'הישגים', group: 'הקבוצה שלי', settings: 'הגדרות' };
 let currentTab = 'dashboard';
 function greeting() {
   const h = new Date().getHours();
@@ -930,6 +930,7 @@ function renderTitle() {
     journal: 'אוכל, פעילות ותחושה',
     progress: 'מה עובד בשבילך',
     achievements: 'כל מה שהשגת עד עכשיו',
+    group: 'מי מוביל השבוע? 🏁',
     settings: 'יעדים, מראה וגיבוי',
   }[name];
   $('#page-sub').textContent = sub;
@@ -938,12 +939,13 @@ function showTab(name) {
   currentTab = name;
   const navName = name === 'achievements' ? 'progress' : name;
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === navName));
-  ['dashboard', 'journal', 'progress', 'achievements', 'settings'].forEach((n) => {
+  ['dashboard', 'journal', 'progress', 'achievements', 'group', 'settings'].forEach((n) => {
     const v = $(`#tab-${n}`);
     v.classList.toggle('hidden', n !== name);
     if (n === name) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
   });
   renderTitle();
+  if (name === 'group' && typeof fetchGroups === 'function' && isSignedIn() && Date.now() - lastGroupsFetch > 30 * 1000) fetchGroups();
   if (name === 'settings') {
     fillSettingsForm($('#settings-form'), state.settings);
     $('#settings-error').textContent = '';
@@ -962,6 +964,7 @@ function renderAll() {
   const slot = hasSetup ? $('#settings-sync-slot') : $('#setup-sync-slot');
   if (syncCard && syncCard.parentElement !== slot) slot.appendChild(syncCard);
   $('#hide-toggle').classList.toggle('hidden', !hasSetup || locked);
+  $('#settings-btn').classList.toggle('hidden', !hasSetup || locked);
   if (!hasSetup || locked) { $('#page-title').textContent = locked ? 'מעקב משקל' : 'ברוך הבא 👋'; $('#page-sub').textContent = locked ? 'האפליקציה נעולה' : 'בוא נגדיר את הדרך שלך'; return; }
   renderTitle();
   syncAchievements();
@@ -969,6 +972,7 @@ function renderAll() {
   renderAchievements();
   renderHistory();
   if (typeof renderJournal === 'function') { renderJournal(); renderProgress(); }
+  if (typeof renderGroups === 'function') renderGroups();
 }
 
 /* ===== גיבוי ===== */
@@ -1259,7 +1263,7 @@ $('#setup-form').addEventListener('submit', (ev) => {
   state.settingsUpdatedAt = Date.now();
   saveData();
   renderAll();
-  showTab('dashboard');
+  showTab(localStorage.getItem('weight-tracker-pending-join') ? 'group' : 'dashboard');
 });
 
 $('#settings-form').addEventListener('submit', (ev) => {
@@ -1310,7 +1314,7 @@ $('#reset-btn').addEventListener('click', async () => {
   if (!confirm('למחוק את כל הנתונים? אי אפשר לבטל את הפעולה.')) return;
   if (typeof isSignedIn === 'function' && isSignedIn()) {
     if (confirm('למחוק גם את הנתונים בענן?\n\nאישור = למחוק גם מהענן (מכל המכשירים)\nביטול = למחוק רק מהמכשיר הזה ולהתנתק')) {
-      try { await deleteCloudData(); } catch (e) { return alert('לא הצלחתי למחוק מהענן. בדוק את החיבור לאינטרנט ונסה שוב.'); }
+      try { if (typeof deleteGroupData === 'function') await deleteGroupData(); await deleteCloudData(); } catch (e) { return alert('לא הצלחתי למחוק מהענן. בדוק את החיבור לאינטרנט ונסה שוב.'); }
     }
     await signOut(true);
   }
@@ -1457,3 +1461,4 @@ document.addEventListener('visibilitychange', () => {
 });
 
 $('#sync-indicator').addEventListener('click', () => showTab('settings'));
+$('#settings-btn').addEventListener('click', () => showTab('settings'));

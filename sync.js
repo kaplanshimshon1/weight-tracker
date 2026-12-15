@@ -14,7 +14,7 @@ const SESSION_KEY = 'weight-tracker-session';
 const syncEnabled = !!(SB_URL && SB_KEY);
 
 // הגדרות שעוברות בין מכשירים (הקוד והסתרת המשקל נשארים בכל מכשיר בנפרד)
-const SYNCED_PREFS = ['reminderDays', 'reminderTime', 'diaspora', 'trackWaist', 'trackWater', 'waterGoal', 'trackActivity', 'activityGoal'];
+const SYNCED_PREFS = ['reminderDays', 'reminderTime', 'diaspora', 'trackWaist', 'trackWater', 'waterGoal', 'trackActivity', 'activityGoal', 'nickname', 'avatar'];
 
 let session = loadSession();
 let syncStatus = 'idle'; // idle | syncing | ok | offline | error
@@ -136,6 +136,7 @@ async function signOut(silent) {
     try { await sbFetch('/auth/v1/logout', { method: 'POST' }); } catch (e) { /* לא חשוב */ }
   }
   storeSession(null);
+  if (typeof clearGroupsLocal === 'function') { clearGroupsLocal(); renderGroups(); }
   setSyncStatus('idle');
   renderSyncCard();
   if (!silent) toast('התנתקת מהענן. הנתונים נשארו במכשיר.');
@@ -273,6 +274,7 @@ async function syncNow() {
     }
     lastSyncAt = new Date();
     setSyncStatus('ok');
+    if (typeof groupsAfterSync === 'function') groupsAfterSync();
   } catch (e) {
     if (e.code === 'auth') {
       storeSession(null);

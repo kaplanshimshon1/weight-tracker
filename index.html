@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f4f5fa">
   <title>מעקב משקל</title>
   <link rel="preload" href="fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=11">
+  <link rel="stylesheet" href="style.css?v=12">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -31,6 +31,7 @@
     <div class="appbar-actions">
       <button id="sync-indicator" class="ibtn hidden" title="סנכרון"></button>
       <button id="hide-toggle" class="ibtn hidden" title="הסתר / הצג משקל"></button>
+      <button id="settings-btn" class="ibtn hidden" title="הגדרות" aria-label="הגדרות"><i data-i="gear"></i></button>
     </div>
   </header>
 
@@ -160,6 +161,20 @@
         </div>
       </section>
 
+
+      <button type="button" id="group-home" class="card grp-home hidden" data-tab-link="group">
+        <span class="ah-head">
+          <h3 id="gh-title"></h3>
+          <i data-i="chevL" class="ah-go"></i>
+        </span>
+        <span id="gh-ranks" class="gh-ranks"></span>
+        <small id="gh-champ" class="gh-champ"></small>
+      </button>
+      <button type="button" id="group-promo" class="card grp-promo hidden" data-tab-link="group">
+        <span class="gp-emo">👥</span>
+        <span class="link-txt"><b>תחרות עם חברים</b><small class="muted">פותחים קבוצה, מזמינים חברים ורואים מי מוביל השבוע</small></span>
+        <i data-i="chevL"></i>
+      </button>
       <section id="forecast-card" class="card forecast-card">
         <span class="soft-icon"><i data-i="spark"></i></span>
         <div><div id="forecast-text"></div><div id="hero-compare" class="muted small-text"></div></div>
@@ -326,6 +341,88 @@
     </main>
 
     <!-- הגדרות -->
+    <!-- קבוצה ותחרות -->
+    <main id="tab-group" class="view hidden">
+      <section id="grp-need-login" class="card grp-intro hidden">
+        <div class="gi-emo">🏆</div>
+        <h2>תחרות עם חברים</h2>
+        <p class="muted">פותחים קבוצה, מזמינים חברים עם קוד, ורואים מי מוביל: באחוזי ירידה, בפעילות, ברצף ובהישגים.</p>
+        <p class="small-text">כדי להשתתף צריך להתחבר לענן (עם המייל), כמו לסנכרון בין מכשירים.</p>
+        <button type="button" id="grp-go-login" class="btn primary full"><i data-i="cloud"></i> התחברות לענן</button>
+      </section>
+
+      <section id="grp-profile" class="card hidden">
+        <h3><span class="h-ic accent"><i data-i="user"></i></span> איך יראו אותך בקבוצה</h3>
+        <form id="grp-profile-form" class="form" novalidate>
+          <div class="avatar-pick" id="avatar-pick"></div>
+          <label>כינוי
+            <input type="text" name="nickname" maxlength="24" required placeholder="למשל: שמשון">
+          </label>
+          <div class="share-note">
+            <b>מה החברים יראו:</b> כינוי, אימוג'י, אחוז הירידה (לא המשקל), ירידה השבוע באחוזים, דקות פעילות, שבועות ברצף, מספר הישגים וימי תיעוד אוכל.
+            <br><b>מה לא יראו:</b> המשקל, מה אכלת, הערות והמייל שלך.
+          </div>
+          <p class="form-error" id="grp-profile-error"></p>
+          <div class="btn-row"><button type="submit" class="btn primary">שמירה</button><button type="button" id="grp-profile-cancel" class="btn hidden">ביטול</button></div>
+        </form>
+      </section>
+
+      <section id="grp-add" class="card hidden">
+        <h3><span class="h-ic gold"><i data-i="users"></i></span> הצטרפות לקבוצה</h3>
+        <form id="grp-join-form" class="form" novalidate>
+          <label>קיבלת קוד מחבר?
+            <input type="text" name="code" maxlength="12" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" dir="ltr" class="code-input">
+          </label>
+          <button type="submit" class="btn primary">הצטרף</button>
+        </form>
+        <div class="or-line"><span>או</span></div>
+        <form id="grp-create-form" class="form" novalidate>
+          <label>פתח קבוצה חדשה
+            <input type="text" name="name" maxlength="40" placeholder="למשל: החבר'ה מהעבודה">
+          </label>
+          <button type="submit" class="btn">פתח קבוצה</button>
+        </form>
+        <p class="form-error" id="grp-add-error"></p>
+        <button type="button" id="grp-add-cancel" class="btn link hidden">ביטול</button>
+      </section>
+
+      <div id="grp-main" class="hidden">
+        <div id="grp-tabs" class="grp-tabs"></div>
+
+        <section class="card grp-hero">
+          <span class="spark s1">✨</span><span class="spark s2">⭐</span>
+          <div class="gh-top">
+            <div>
+              <h2 id="grp-name"></h2>
+              <p id="grp-sub"></p>
+            </div>
+            <button type="button" id="grp-invite" class="btn invite-btn"><i data-i="share"></i> הזמן חברים</button>
+          </div>
+          <div id="grp-champ" class="grp-champ hidden"></div>
+        </section>
+
+        <div id="board-pick" class="board-pick"></div>
+
+        <section class="card board-card">
+          <div id="podium" class="podium"></div>
+          <div id="board-list" class="board-list"></div>
+          <p id="board-note" class="muted small-text"></p>
+        </section>
+
+        <section class="card">
+          <div class="me-row">
+            <span id="me-avatar" class="av big"></span>
+            <span class="link-txt"><b id="me-nick"></b><small class="muted" id="grp-updated"></small></span>
+            <button type="button" id="grp-edit-profile" class="btn small"><i data-i="edit"></i> עריכה</button>
+          </div>
+          <div class="btn-row grp-actions">
+            <button type="button" id="grp-refresh" class="btn small"><i data-i="refresh"></i> רענון</button>
+            <button type="button" id="grp-leave" class="btn small danger-soft">יציאה מהקבוצה</button>
+          </div>
+        </section>
+      </div>
+    </main>
+
     <main id="tab-settings" class="view hidden">
       <section class="card">
         <h3><span class="h-ic accent"><i data-i="palette"></i></span> מראה</h3>
@@ -453,7 +550,7 @@
       <button class="tab" data-tab="journal"><i data-i="book"></i><span>יומן</span></button>
       <button id="open-entry" class="fab" aria-label="שקילה חדשה"><i data-i="plus"></i></button>
       <button class="tab" data-tab="progress"><i data-i="trend"></i><span>התקדמות</span></button>
-      <button class="tab" data-tab="settings"><i data-i="sliders"></i><span>הגדרות</span></button>
+      <button class="tab" data-tab="group"><i data-i="users"></i><span>קבוצה</span></button>
     </nav>
   </div>
 
@@ -576,11 +673,12 @@
   <div id="toast" class="toast hidden"></div>
   <canvas id="confetti" class="confetti"></canvas>
 
-  <script src="config.js?v=11"></script>
-  <script src="icons.js?v=11"></script>
-  <script src="app.js?v=11"></script>
-  <script src="journal.js?v=11"></script>
-  <script src="sync.js?v=11"></script>
-  <script src="main.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="icons.js?v=12"></script>
+  <script src="app.js?v=12"></script>
+  <script src="journal.js?v=12"></script>
+  <script src="sync.js?v=12"></script>
+  <script src="groups.js?v=12"></script>
+  <script src="main.js?v=12"></script>
 </body>
 </html>
