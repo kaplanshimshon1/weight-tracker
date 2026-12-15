@@ -303,13 +303,14 @@ function setSyncStatus(s, err) {
   if (!el) return;
   const map = {
     idle: ['', ''],
-    syncing: ['🔄', 'מסנכרן...'],
-    ok: ['☁️', 'מסונכרן'],
-    offline: ['📴', 'אין אינטרנט. הנתונים יסונכרנו כשהחיבור יחזור'],
-    error: ['⚠️', 'שגיאה בסנכרון'],
+    syncing: ['refresh', 'מסנכרן...'],
+    ok: ['cloud', 'מסונכרן'],
+    offline: ['cloudOff', 'אין אינטרנט. הנתונים יסונכרנו כשהחיבור יחזור'],
+    error: ['alert', 'שגיאה בסנכרון'],
   };
   const [icon, title] = isSignedIn() ? map[s] : ['', ''];
-  el.textContent = icon;
+  el.innerHTML = icon ? ic(icon) : '';
+  el.className = `ibtn ${s}`;
   el.title = title;
   el.classList.toggle('hidden', !icon);
   renderSyncCard();

@@ -23,10 +23,10 @@ const FOOD_TAGS = [
 ];
 const RATINGS = { 1: ['😊', 'טוב'], 2: ['😐', 'בינוני'], 3: ['😕', 'חריגה'] };
 const ACT_TYPES = {
-  walk: { icon: '🚶', name: 'הליכה' },
-  stairs: { icon: '🪜', name: 'עליית מדרגות' },
-  weights: { icon: '🏋️', name: 'משקולות' },
-  general: { icon: '🏃', name: 'פעילות כללית' },
+  walk: { icon: '🚶', ic: 'walk', name: 'הליכה' },
+  stairs: { icon: '🪜', ic: 'stairs', name: 'עליית מדרגות' },
+  weights: { icon: '🏋️', ic: 'dumbbell', name: 'משקולות' },
+  general: { icon: '🏃', ic: 'act', name: 'פעילות כללית' },
 };
 const DEFAULT_EXERCISES = ['לחיצת חזה', 'סקוואט', 'דדליפט', 'כפיפת מרפקים', 'לחיצת כתפיים', 'חתירה'];
 const AZRIELI_FLOORS = 49;
@@ -114,9 +114,15 @@ function renderTodaySummary() {
   const acts = activitiesOn(t);
   const mins = acts.reduce((s, a) => s + activityMinutes(a), 0);
   $('#today-activity').textContent = acts.length
-    ? `${acts.map((a) => ACT_TYPES[a.type].icon).join(' ')} ${mins ? mins + ' דק\' היום' : 'נרשם היום'}`
+    ? `${acts.map((a) => ACT_TYPES[a.type].name).join(', ')} · ${mins ? mins + ' דק\'' : 'נרשם'}`
     : 'הוסף פעילות';
+  const r = ratingOn(t);
+  $('#today-rating').textContent = r ? RATINGS[r][0] : '';
   const goal = state.prefs.activityGoal;
+  // טבעות היום: ארוחות עיקריות, מים (ב-renderHabits), פעילות מול היעד היומי
+  const mains = new Set(foodOn(t).map((f) => f.meal).filter((m) => m !== 'snack'));
+  setDayRing('food', nFood ? Math.max(mains.size, 1) / 3 : 0, 351.9);
+  setDayRing('act', mins / Math.max(1, Math.round(goal / 7)), 163.4);
   const wm = weekMinutes(weekIndex(t));
   $('#week-goal-text').textContent = `${wm} / ${goal} דק'${wm >= goal ? ' ✔' : ''}`;
   $('#week-goal-bar').style.width = `${Math.min(100, (wm / goal) * 100)}%`;
@@ -172,7 +178,7 @@ function renderJournal() {
   $('#activity-list').innerHTML = acts.length
     ? acts.map((a) => `
       <div class="act-item">
-        <span class="act-icon">${ACT_TYPES[a.type].icon}</span>
+        <span class="act-icon">${ic(ACT_TYPES[a.type].ic)}</span>
         <div class="act-body"><b>${ACT_TYPES[a.type].name}</b><span class="muted small-text">${escapeHtml(activitySummary(a))}</span></div>
         <div class="actions">
           <button class="btn small" data-edit-act="${a.id}" title="עריכה">✏️</button>
@@ -638,7 +644,7 @@ $('#ex-rows').addEventListener('click', (ev) => {
 $('#food-search').addEventListener('input', renderFoodSearch);
 $('#exercise-pick').addEventListener('change', (ev) => { selectedExercise = ev.target.value; renderActivityProgress(); });
 
-document.querySelector('.today-grid').addEventListener('click', (ev) => {
+$('#habits-card').addEventListener('click', (ev) => {
   const b = ev.target.closest('[data-go]');
   if (b) goToJournal(b.dataset.go);
 });

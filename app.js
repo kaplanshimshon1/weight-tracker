@@ -36,12 +36,14 @@ function defaultPrefs() {
     reminderTime: '07:30',
     diaspora: false,
     trackWaist: false,
-    trackWater: false,
+    trackWater: true,
     waterGoal: 8,
     activityGoal: 150,      // דקות פעילות בשבוע
     trackActivity: false,
     hideWeight: false,
     pinHash: null,
+    theme: 'auto',          // light / dark / auto (מקומי, לא מסונכרן)
+    accent: 'violet',
   };
 }
 
@@ -56,6 +58,8 @@ function saveData() {
 }
 
 let state = loadData();
+// חד-פעמי: מעקב מים מופעל כברירת מחדל בעיצוב החדש
+if (!state.prefs.waterOn2) { state.prefs.trackWater = true; state.prefs.waterOn2 = true; if (state.settings) state.prefsUpdatedAt = Date.now(); saveLocal(); }
 
 /* ===== עזרים ===== */
 const $ = (sel) => document.querySelector(sel);
@@ -277,11 +281,28 @@ function renderDashboard() {
     main = `${fmtKg(-st.lost)} ק"ג מעל ההתחלה`;
     sub = 'תנודות זה טבעי. מה שחשוב זה המגמה לאורך זמן. ממשיכים! 💪';
   }
+  if (st.hasGoal && st.lost >= 0.05 && st.remaining > 0) main = `${Math.round(st.percent)}% מהדרך ליעד שלך 🎉`;
   $('#hero-main').textContent = main;
   $('#hero-sub').textContent = sub;
   const cmp = st.lost >= 1 ? comparisonFor(st.lost) : null;
-  $('#hero-compare').textContent = cmp ? `זה כמו ${cmp} שכבר לא צריך לסחוב 💪` : '';
-  $('#hero-streak').textContent = st.streak >= 2 ? `🔥 ${st.streak} שבועות ברצף של מעקב` : '';
+  $('#hero-compare').textContent = cmp ? `זה כמו ${cmp} שכבר לא צריך לסחוב` : '';
+
+  // טבעת התקדמות
+  const ringPct = st.hasGoal ? Math.max(0, Math.min(100, st.percent)) : Math.max(0, Math.min(100, st.lost * 10));
+  const ring = $('#hero-ring');
+  requestAnimationFrame(() => { ring.style.strokeDashoffset = (402.1 * (1 - ringPct / 100)).toFixed(1); });
+  const big = Math.max(0, st.lost);
+  countUp($('#hero-big'), big);
+  $('#hero-unit').textContent = st.lost < -0.05 ? 'ק"ג מעל ההתחלה' : 'ק"ג ירדת';
+
+  // צ'יפים
+  const streak = $('#hero-streak');
+  streak.classList.toggle('hidden', st.streak < 2);
+  streak.innerHTML = `${ic('flame')} ${st.streak} שבועות ברצף`;
+  const achN = ACHIEVEMENTS.filter((a) => state.achieved[a.id]).length;
+  $('#ach-chip').innerHTML = `${ic('award')} ${achN} הישגים`;
+  $('#ach-count-link').textContent = `${achN} מתוך ${ACHIEVEMENTS.length} הישגים`;
+  $('#chart-goal-label').textContent = st.hasGoal ? (state.prefs.hideWeight ? 'יש יעד' : `יעד: ${fmtKg(s.goalWeight)}`) : '';
 
   // למה התחלתי
   $('#why-card').classList.toggle('hidden', !s.why);
@@ -308,15 +329,7 @@ function renderDashboard() {
   // כרטיסים
   $('#stat-current').textContent = fmtW(st.current);
   $('#stat-remaining').textContent = st.hasGoal ? fmtKg(st.remaining) : '—';
-  $('#stat-percent').textContent = st.hasGoal ? `${Math.round(st.percent)}%` : '—';
-
-  // בר התקדמות
-  $('#progress-card').classList.toggle('hidden', !st.hasGoal);
-  if (st.hasGoal) {
-    $('#progress-start').textContent = `התחלה: ${fmtW(s.startWeight)}`;
-    $('#progress-goal').textContent = `יעד: ${fmtW(s.goalWeight)}`;
-    $('#progress-bar').style.width = `${st.percent}%`;
-  }
+  $('#stat-week').textContent = st.weekChange != null ? `${st.weekChange > 0 ? '+' : ''}${fmtKg(st.weekChange)}` : '—';
 
   // רשימת נתונים
   const rows = [
@@ -331,13 +344,30 @@ function renderDashboard() {
   if (waist) rows.push(['היקף מותניים', `${state.prefs.hideWeight ? '' : `${fmtKg(waist.last)} ס"מ `}${waist.change != null ? fmtChange(waist.change) : ''}`]);
   if (st.neededWeekly != null) rows.push(['קצב נדרש לתאריך היעד', `${fmtKg(st.neededWeekly, 2)} ק"ג לשבוע`]);
   if (st.bmi != null && !state.prefs.hideWeight) rows.push(['BMI', fmtKg(st.bmi)]);
-  $('#hide-toggle').textContent = state.prefs.hideWeight ? '🙈' : '👁️';
+  const hb = $('#hide-toggle');
+  hb.classList.remove('hidden');
+  hb.innerHTML = ic(state.prefs.hideWeight ? 'eyeOff' : 'eye');
   renderHabits();
   renderReminderBanner();
   $('#stats-list').innerHTML = rows.map(([k, v]) => `<li><span>${k}</span><b>${v}</b></li>`).join('');
 
   $('#legend-goal').classList.toggle('hidden', !st.hasGoal);
   renderChart(st.pts, st.hasGoal ? s.goalWeight : null, st.milestones);
+}
+
+// ספירה מונפשת של מספר
+function countUp(el, to) {
+  const from = Number(el.dataset.v || 0);
+  el.dataset.v = to;
+  const t0 = performance.now(), dur = 900;
+  const step = (now) => {
+    const k = Math.min(1, (now - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmtKg(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(step);
+  };
+  if (from === to || matchMedia('(prefers-reduced-motion: reduce)').matches) el.textContent = fmtKg(to);
+  else requestAnimationFrame(step);
 }
 
 /* ===== מסלול הדרך ===== */
@@ -349,7 +379,7 @@ function renderJourney(s, st) {
   const total = s.startWeight - end;
   const pos = (w) => Math.max(0, Math.min(100, ((s.startWeight - w) / total) * 100));
   const stops = [{ w: s.startWeight, label: 'התחלה' }]
-    .concat(st.milestones.filter((m) => m > end).map((m) => ({ w: m, label: state.prefs.hideWeight ? `-${fmtKg(s.startWeight - m, 0)}` : fmtKg(m) })))
+    .concat(st.milestones.filter((m) => m > end && (s.startWeight - m) / total < 0.9).map((m) => ({ w: m, label: state.prefs.hideWeight ? `-${fmtKg(s.startWeight - m, 0)}` : fmtKg(m) })))
     .concat([{ w: end, label: st.hasGoal ? `🏁 ${state.prefs.hideWeight ? '' : fmtKg(end)}` : fmtW(end) }]);
   // אם יש הרבה תחנות, מציגים תוויות רק לחלק מהן
   const every = Math.ceil(stops.length / 7);
@@ -366,12 +396,33 @@ function renderJourney(s, st) {
 }
 
 /* ===== גרף (SVG, בלי ספריות חיצוניות) ===== */
-function renderChart(pts, goal, milestones = []) {
+let chartRange = 90;
+// קו חלק (Catmull-Rom → Bezier)
+function smoothPath(P) {
+  if (P.length < 2) return '';
+  let d = `M${P[0][0].toFixed(1)},${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
+    const c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+
+function renderChart(allPts, goal, milestones = []) {
   const W = 640, H = 300;
   const m = { top: 16, right: 16, bottom: 34, left: 44 };
   const iw = W - m.left - m.right, ih = H - m.top - m.bottom;
 
-  const trend = trendSeries(pts);
+  const allTrend = trendSeries(allPts);
+  let pts = allPts, trend = allTrend;
+  if (chartRange) {
+    const from = toTime(todayStr()) - chartRange * DAY;
+    const keep = (p) => toTime(p.date) >= from;
+    if (allPts.filter(keep).length >= 1) { pts = allPts.filter(keep); trend = allTrend.filter(keep); }
+  }
+
   const values = pts.map((p) => p.weight);
   if (goal != null) values.push(goal);
   let minY = Math.min(...values), maxY = Math.max(...values);
@@ -383,7 +434,7 @@ function renderChart(pts, goal, milestones = []) {
 
   const x = (d) => m.left + ((toTime(d) - t0) / (t1 - t0)) * iw;
   const y = (w) => m.top + (1 - (w - minY) / (maxY - minY)) * ih;
-  const line = (arr) => arr.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)},${y(p.weight).toFixed(1)}`).join(' ');
+  const xy = (arr) => arr.map((p) => [x(p.date), y(p.weight)]);
 
   // קווי רשת
   const step = niceStep((maxY - minY) / 5);
@@ -404,28 +455,62 @@ function renderChart(pts, goal, milestones = []) {
     xlabels += `<text x="${m.left + (iw * i) / (nLabels - 1)}" y="${H - 10}" text-anchor="${anchor}">${label}</text>`;
   }
 
-  const goalLine = goal != null
+  const goalLine = goal != null && goal >= minY
     ? `<line x1="${m.left}" x2="${W - m.right}" y1="${y(goal)}" y2="${y(goal)}" stroke="var(--goal)" stroke-width="2" stroke-dasharray="6 4"/>`
     : '';
-
   const msLines = milestones
     .filter((w) => w > minY && w < maxY)
-    .map((w) => `<line x1="${m.left}" x2="${W - m.right}" y1="${y(w)}" y2="${y(w)}" stroke="var(--goal)" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>`)
+    .map((w) => `<line x1="${m.left}" x2="${W - m.right}" y1="${y(w)}" y2="${y(w)}" stroke="var(--goal)" stroke-width="1" stroke-dasharray="2 4" opacity=".5"/>`)
     .join('');
 
-  const dots = pts.map((p) =>
-    `<circle cx="${x(p.date)}" cy="${y(p.weight)}" r="${p.isStart ? 5 : 4}" fill="${p.isStart ? 'var(--card)' : 'var(--primary)'}" stroke="var(--primary)" stroke-width="2"><title>${fmtDate(p.date)}: ${fmtW(p.weight)} ק"ג</title></circle>`
-  ).join('');
+  const P = xy(pts);
+  const actual = smoothPath(P);
+  const area = P.length > 1 ? `${actual} L${P[P.length - 1][0].toFixed(1)},${m.top + ih} L${P[0][0].toFixed(1)},${m.top + ih} Z` : '';
+  const last = P[P.length - 1];
+  const dots = pts.length <= 40
+    ? pts.map((p, i) => `<circle cx="${P[i][0]}" cy="${P[i][1]}" r="${p.isStart ? 4.5 : 3.5}" fill="${p.isStart ? 'var(--card)' : 'var(--p)'}" stroke="var(--p)" stroke-width="2"/>`).join('')
+    : '';
 
-  $('#chart').innerHTML = `
+  const el = $('#chart');
+  el.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="גרף משקל">
+      <defs><linearGradient id="chart-fill" x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0" stop-color="var(--p)" stop-opacity=".28"/><stop offset="1" stop-color="var(--p)" stop-opacity="0"/>
+      </linearGradient></defs>
       <g class="axis">${grid}${xlabels}</g>
-      ${msLines}
-      ${goalLine}
-      ${pts.length > 1 ? `<path d="${line(trend)}" fill="none" stroke="var(--trend)" stroke-width="2.5" opacity=".8"/>` : ''}
-      ${pts.length > 1 ? `<path d="${line(pts)}" fill="none" stroke="var(--primary)" stroke-width="1.5" opacity=".5"/>` : ''}
+      ${msLines}${goalLine}
+      ${area ? `<path d="${area}" fill="url(#chart-fill)"/>` : ''}
+      ${trend.length > 1 ? `<path d="${smoothPath(xy(trend))}" fill="none" stroke="var(--p3)" stroke-width="2" stroke-dasharray="5 4"/>` : ''}
+      ${P.length > 1 ? `<path d="${actual}" fill="none" stroke="var(--p)" stroke-width="3" stroke-linecap="round"/>` : ''}
       ${dots}
-    </svg>`;
+      <circle cx="${last[0]}" cy="${last[1]}" r="7" fill="var(--p)" stroke="var(--card)" stroke-width="3"/>
+      <g id="chart-hover" style="display:none"><line y1="${m.top}" y2="${m.top + ih}" stroke="var(--muted)" stroke-dasharray="3 3"/><circle r="6" fill="var(--card)" stroke="var(--p)" stroke-width="3"/></g>
+    </svg><div class="chart-tip hidden"></div>`;
+
+  // חיווי בנגיעה / ריחוף
+  const svg = el.querySelector('svg'), tip = el.querySelector('.chart-tip'), hov = el.querySelector('#chart-hover');
+  const show = (ev) => {
+    const r = svg.getBoundingClientRect();
+    const vx = ((ev.clientX - r.left) / r.width) * W;
+    let bi = 0;
+    P.forEach((q, i) => { if (Math.abs(q[0] - vx) < Math.abs(P[bi][0] - vx)) bi = i; });
+    const [px, py] = P[bi];
+    hov.style.display = '';
+    hov.querySelector('line').setAttribute('x1', px); hov.querySelector('line').setAttribute('x2', px);
+    hov.querySelector('circle').setAttribute('cx', px); hov.querySelector('circle').setAttribute('cy', py);
+    const p = pts[bi];
+    const prev = pts[bi - 1];
+    const dd = prev ? p.weight - prev.weight : 0;
+    const w = state.prefs.hideWeight ? (prev ? `${dd < 0 ? '▼' : '▲'} ${fmtKg(Math.abs(dd))}` : 'התחלה') : `${fmtKg(p.weight)} ק"ג`;
+    tip.textContent = `${fmtDate(p.date)} · ${w}`;
+    tip.classList.remove('hidden');
+    tip.style.left = `${Math.min(Math.max((px / W) * r.width, 60), r.width - 60)}px`;
+    tip.style.top = `${(py / H) * r.height}px`;
+  };
+  const hide = () => { hov.style.display = 'none'; tip.classList.add('hidden'); };
+  svg.addEventListener('pointermove', show);
+  svg.addEventListener('pointerdown', show);
+  svg.addEventListener('pointerleave', hide);
 }
 
 function niceStep(raw) {
@@ -614,9 +699,40 @@ function openEntry(entry) {
   form.weight.value = entry ? entry.weight : '';
   form.note.value = entry ? entry.note || '' : '';
   form.waist.value = entry && entry.waist ? entry.waist : '';
+  if (!entry && !state.prefs.hideWeight) {
+    const pts = series();
+    if (pts.length) form.weight.value = pts[pts.length - 1].weight.toFixed(1);
+  }
   $('#waist-label').classList.toggle('hidden', !state.prefs.trackWaist);
+  syncDatePills();
+  updateEntryDelta();
   $('#entry-modal').classList.remove('hidden');
-  setTimeout(() => form.weight.focus(), 50);
+  buzz();
+}
+function buzz() { try { navigator.vibrate && navigator.vibrate(10); } catch (e) {} }
+function shiftDate(dateStr, n) { return new Date(toTime(dateStr) + n * DAY).toISOString().slice(0, 10); }
+function syncDatePills() {
+  const form = $('#entry-form');
+  const d = form.date.value, t = todayStr();
+  const which = d === t ? '0' : d === shiftDate(t, -1) ? '-1' : 'other';
+  document.querySelectorAll('#date-pills button').forEach((b) => b.classList.toggle('on', b.dataset.day === which));
+  form.date.classList.toggle('hidden', which !== 'other');
+}
+function updateEntryDelta() {
+  const form = $('#entry-form');
+  const el = $('#entry-delta');
+  const w = Number(form.weight.value);
+  const id = form.entryId.value, date = form.date.value || todayStr();
+  const prevPts = series().filter((p) => p.id !== id && p.date <= date);
+  const prev = prevPts[prevPts.length - 1];
+  if (!(w >= 20 && w <= 400) || !prev) { el.classList.add('hidden'); return; }
+  const d = w - prev.weight;
+  const lowest = Math.min(...series().filter((p) => p.id !== id).map((p) => p.weight));
+  let txt = Math.abs(d) < 0.05 ? 'כמו בשקילה הקודמת' : `${d < 0 ? '▼' : '▲'} ${fmtKg(Math.abs(d))} מהשקילה הקודמת`;
+  if (w < lowest - 0.001) txt += ' · שיא חדש! 🎉';
+  el.textContent = txt;
+  el.classList.toggle('up', d > 0.04);
+  el.classList.remove('hidden');
 }
 function closeEntry() {
   $('#entry-modal').classList.add('hidden');
@@ -656,6 +772,7 @@ function submitEntry(ev) {
   }
   saveData();
   closeEntry();
+  buzz();
   const fresh = syncAchievements();
   renderAll();
 
@@ -677,9 +794,37 @@ function submitEntry(ev) {
 }
 
 /* ===== ניווט ===== */
+const TAB_TITLES = { journal: 'יומן', progress: 'התקדמות', achievements: 'הישגים', settings: 'הגדרות' };
+let currentTab = 'dashboard';
+function greeting() {
+  const h = new Date().getHours();
+  if (h >= 5 && h < 12) return 'בוקר טוב 👋';
+  if (h >= 12 && h < 17) return 'צהריים טובים 👋';
+  if (h >= 17 && h < 21) return 'ערב טוב 👋';
+  return 'לילה טוב 👋';
+}
+function renderTitle() {
+  const name = currentTab;
+  $('#page-title').textContent = name === 'dashboard' ? greeting() : TAB_TITLES[name];
+  const sub = {
+    dashboard: new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
+    journal: 'אוכל, פעילות ותחושה',
+    progress: 'מה עובד בשבילך',
+    achievements: 'כל מה שהשגת עד עכשיו',
+    settings: 'יעדים, מראה וגיבוי',
+  }[name];
+  $('#page-sub').textContent = sub;
+}
 function showTab(name) {
-  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === name));
-  ['dashboard', 'journal', 'progress', 'achievements', 'settings'].forEach((n) => $(`#tab-${n}`).classList.toggle('hidden', n !== name));
+  currentTab = name;
+  const navName = name === 'achievements' ? 'progress' : name;
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === navName));
+  ['dashboard', 'journal', 'progress', 'achievements', 'settings'].forEach((n) => {
+    const v = $(`#tab-${n}`);
+    v.classList.toggle('hidden', n !== name);
+    if (n === name) { v.classList.remove('enter'); void v.offsetWidth; v.classList.add('enter'); }
+  });
+  renderTitle();
   if (name === 'settings') {
     fillSettingsForm($('#settings-form'), state.settings);
     $('#settings-error').textContent = '';
@@ -697,7 +842,9 @@ function renderAll() {
   const syncCard = $('#sync-card');
   const slot = hasSetup ? $('#settings-sync-slot') : $('#setup-sync-slot');
   if (syncCard && syncCard.parentElement !== slot) slot.appendChild(syncCard);
-  if (!hasSetup || locked) return;
+  $('#hide-toggle').classList.toggle('hidden', !hasSetup || locked);
+  if (!hasSetup || locked) { $('#page-title').textContent = locked ? 'מעקב משקל' : 'ברוך הבא 👋'; $('#page-sub').textContent = locked ? 'האפליקציה נעולה' : 'בוא נגדיר את הדרך שלך'; return; }
+  renderTitle();
   syncAchievements();
   renderDashboard();
   renderAchievements();
@@ -828,6 +975,7 @@ function renderPrefs() {
   $('#water-goal-label').classList.toggle('hidden', !pr.trackWater);
   $('#activity-goal').value = pr.activityGoal;
   $('#hide-weight').checked = pr.hideWeight;
+  applyTheme();
   $('#pin-status').textContent = pr.pinHash ? '✔ מוגדר קוד נעילה.' : 'לא מוגדר קוד נעילה.';
   $('#pin-set').textContent = pr.pinHash ? 'שנה קוד' : 'הגדר קוד';
   $('#pin-remove').classList.toggle('hidden', !pr.pinHash);
@@ -837,7 +985,7 @@ function renderPrefs() {
 
 function savePrefs(changes) {
   Object.assign(state.prefs, changes);
-  if (Object.keys(changes).some((k) => k !== 'pinHash' && k !== 'hideWeight')) state.prefsUpdatedAt = Date.now();
+  if (Object.keys(changes).some((k) => !['pinHash', 'hideWeight', 'theme', 'accent'].includes(k))) state.prefsUpdatedAt = Date.now();
   saveData();
   renderPrefs();
   renderAll();
@@ -908,8 +1056,9 @@ function renderHabits() {
   if (typeof renderTodaySummary === 'function') renderTodaySummary();
   const log = todayLog();
   $('#water-count').textContent = `${log.water} / ${pr.waterGoal} כוסות`;
-  const cups = Math.max(pr.waterGoal, log.water);
-  $('#water-cups').innerHTML = Array.from({ length: cups }, (_, i) => `<span class="${i < log.water ? '' : 'empty'}">💧</span>`).join('');
+  setDayRing('water', pr.trackWater ? log.water / pr.waterGoal : 0, 257.6);
+  $('#ring-water').parentNode.querySelector('.dr-bg.water').style.display = pr.trackWater ? '' : 'none';
+  $('#ring-water').style.display = pr.trackWater ? '' : 'none';
 
   // סיכום 7 הימים האחרונים
   const week = [];
@@ -919,6 +1068,30 @@ function renderHabits() {
   if (pr.trackWater && logs.length) parts.push(`ממוצע מים: ${fmtKg(logs.reduce((a, l) => a + l.water, 0) / logs.length)} כוסות ביום`);
   $('#habits-week').textContent = parts.length ? `7 ימים אחרונים: ${parts.join(' · ')}` : '';
 }
+
+function setDayRing(name, frac, len) {
+  const el = $(`#ring-${name}`);
+  const f = Math.max(0, Math.min(1, frac || 0));
+  requestAnimationFrame(() => { el.style.strokeDashoffset = (len * (1 - f)).toFixed(1); });
+}
+
+/* ===== מראה: ערכת צבעים וצבע מבטא ===== */
+function applyTheme() {
+  const pr = state.prefs;
+  const root = document.documentElement;
+  const dark = pr.theme === 'dark' || ((!pr.theme || pr.theme === 'auto') && matchMedia('(prefers-color-scheme: dark)').matches);
+  root.dataset.theme = dark ? 'dark' : 'light';
+  root.dataset.accent = pr.accent || 'violet';
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue('--bg').trim() || (dark ? '#0c0e16' : '#f4f5fa');
+  document.querySelectorAll('#theme-pick button').forEach((b) => b.classList.toggle('on', b.dataset.theme === (pr.theme || 'auto')));
+  document.querySelectorAll('#accent-pick button').forEach((b) => {
+    const on = b.dataset.accent === (pr.accent || 'violet');
+    b.classList.toggle('on', on);
+    b.innerHTML = on ? ic('check') : '';
+  });
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if ((state.prefs.theme || 'auto') === 'auto') { applyTheme(); renderAll(); } });
 
 function waistStats() {
   if (!state.prefs.trackWaist) return null;
@@ -1059,6 +1232,48 @@ $('#habits-card').addEventListener('click', (ev) => {
   if (b.dataset.water) updateToday({ water: Number(b.dataset.water) });
 });
 $('#reminder-btn').addEventListener('click', () => openEntry(null));
+$('#ach-chip').addEventListener('click', () => showTab('achievements'));
+$('#hero-streak').addEventListener('click', () => showTab('progress'));
+document.querySelectorAll('[data-tab-link]').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tabLink)));
+$('#chart-range').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-range]');
+  if (!b) return;
+  chartRange = Number(b.dataset.range);
+  document.querySelectorAll('#chart-range button').forEach((x) => x.classList.toggle('on', x === b));
+  const st = computeStats();
+  renderChart(st.pts, st.hasGoal ? state.settings.goalWeight : null, st.milestones);
+});
+$('#theme-pick').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-theme]');
+  if (b) savePrefs({ theme: b.dataset.theme });
+});
+$('#accent-pick').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-accent]');
+  if (b) savePrefs({ accent: b.dataset.accent });
+});
+$('#date-pills').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button[data-day]');
+  if (!b) return;
+  const form = $('#entry-form');
+  if (b.dataset.day === 'other') {
+    document.querySelectorAll('#date-pills button').forEach((x) => x.classList.toggle('on', x === b));
+    form.date.classList.remove('hidden');
+    try { form.date.showPicker(); } catch (e) { form.date.focus(); }
+    return;
+  }
+  form.date.value = shiftDate(todayStr(), Number(b.dataset.day));
+  syncDatePills();
+  updateEntryDelta();
+});
+$('#entry-form').date.addEventListener('change', updateEntryDelta);
+$('#entry-form').weight.addEventListener('input', updateEntryDelta);
+document.querySelectorAll('.step-btn').forEach((b) => b.addEventListener('click', () => {
+  const inp = $('#entry-form').weight;
+  const cur = Number(inp.value) || 0;
+  inp.value = (Math.round((cur + Number(b.dataset.step)) * 10) / 10).toFixed(1);
+  updateEntryDelta();
+  buzz();
+}));
 
 // פרטיות
 $('#hide-weight').addEventListener('change', (ev) => savePrefs({ hideWeight: ev.target.checked }));
@@ -1124,3 +1339,4 @@ document.addEventListener('visibilitychange', () => {
   }
 });
 
+$('#sync-indicator').addEventListener('click', () => showTab('settings'));
