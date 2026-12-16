@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f4f5fa">
   <title>מעקב משקל</title>
   <link rel="preload" href="fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=12">
+  <link rel="stylesheet" href="style.css?v=13">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -227,22 +227,28 @@
       </section>
 
       <section class="card" id="food-card">
-        <h3><span class="h-ic food"><i data-i="food"></i></span> מה אכלתי</h3>
-        <div class="rating-row">
-          <span class="muted small-text">איך היה היום מבחינת אכילה?</span>
-          <div class="rating-btns">
-            <button data-rate="1" title="טוב">😊</button>
-            <button data-rate="2" title="בינוני">😐</button>
-            <button data-rate="3" title="חריגה">😕</button>
+        <div class="row-between card-head">
+          <h3>מה אכלתי</h3>
+          <span id="food-count" class="muted small-text"></span>
+        </div>
+        <div id="food-list" class="food-list"></div>
+        <form id="food-form" class="food-add" novalidate>
+          <div class="seg meal-seg" id="meal-pick"></div>
+          <div class="add-row">
+            <input type="text" name="text" maxlength="150" placeholder="מה אכלת?" autocomplete="off" enterkeyhint="done">
+            <button type="submit" class="add-btn" aria-label="הוסף"><i data-i="plus"></i></button>
+          </div>
+          <button type="button" id="tags-toggle" class="tags-toggle">+ תגית <span class="muted">(לא חובה)</span></button>
+          <div class="tag-pick hidden" id="tag-pick"></div>
+        </form>
+        <div class="rate-row">
+          <span class="muted small-text">איך היה היום?</span>
+          <div class="seg rating-btns rate-seg">
+            <button type="button" data-rate="1">טוב</button>
+            <button type="button" data-rate="2">בינוני</button>
+            <button type="button" data-rate="3">חריגה</button>
           </div>
         </div>
-        <div id="food-list"></div>
-        <form id="food-form" class="form food-form">
-          <div class="meal-pick" id="meal-pick"></div>
-          <input type="text" name="text" maxlength="150" placeholder="מה אכלת? למשל: חביתה, 2 פרוסות לחם מלא וסלט" autocomplete="off">
-          <div class="tag-pick" id="tag-pick"></div>
-          <button type="submit" class="btn primary"><i data-i="plus"></i> הוסף</button>
-        </form>
       </section>
 
       <section class="card" id="activity-card">
@@ -673,12 +679,12 @@
   <div id="toast" class="toast hidden"></div>
   <canvas id="confetti" class="confetti"></canvas>
 
-  <script src="config.js?v=12"></script>
-  <script src="icons.js?v=12"></script>
-  <script src="app.js?v=12"></script>
-  <script src="journal.js?v=12"></script>
-  <script src="sync.js?v=12"></script>
-  <script src="groups.js?v=12"></script>
-  <script src="main.js?v=12"></script>
+  <script src="config.js?v=13"></script>
+  <script src="icons.js?v=13"></script>
+  <script src="app.js?v=13"></script>
+  <script src="journal.js?v=13"></script>
+  <script src="sync.js?v=13"></script>
+  <script src="groups.js?v=13"></script>
+  <script src="main.js?v=13"></script>
 </body>
 </html>

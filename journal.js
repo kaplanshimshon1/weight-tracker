@@ -152,22 +152,24 @@ function renderJournal() {
 
   // רשימת אוכל לפי ארוחות
   const items = foodOn(d);
+  $('#food-count').textContent = items.length ? `${items.length} ${items.length === 1 ? 'פריט' : 'פריטים'}` : '';
   $('#food-list').innerHTML = items.length
-    ? MEALS.map(([id, icon, name]) => {
+    ? MEALS.map(([id, , name]) => {
         const list = items.filter((f) => f.meal === id);
         if (!list.length) return '';
-        return `<div class="meal-group"><div class="meal-title">${icon} ${name}</div>${list.map((f) => `
+        return `<div class="meal-group"><div class="meal-title">${name}</div>${list.map((f) => `
           <div class="food-item">
-            <span>${escapeHtml(f.text)} ${(f.tags || []).map((tg) => `<span class="tag-mini" title="${tagInfo(tg)[2]}">${tagInfo(tg)[1]}</span>`).join('')}</span>
-            <button class="icon-btn" data-del-food="${f.id}" title="מחיקה">✕</button>
+            <span>${escapeHtml(f.text)}</span>
+            <button class="del-x" data-del-food="${f.id}" aria-label="מחיקה">${ic('x')}</button>
           </div>`).join('')}</div>`;
       }).join('')
-    : '<p class="muted small-text">עוד לא נרשם אוכל ביום הזה.</p>';
+    : '<p class="food-empty">עוד לא נרשם כלום ביום הזה.</p>';
 
-  $('#meal-pick').innerHTML = MEALS.map(([id, icon, name]) =>
-    `<button type="button" class="chip ${id === selectedMeal ? 'on' : ''}" data-meal="${id}">${icon} ${name}</button>`).join('');
-  $('#tag-pick').innerHTML = FOOD_TAGS.map(([id, icon, name]) =>
-    `<button type="button" class="chip small ${selectedTags.has(id) ? 'on' : ''}" data-tag="${id}">${icon} ${name}</button>`).join('');
+  $('#meal-pick').innerHTML = MEALS.map(([id, , name]) =>
+    `<button type="button" class="${id === selectedMeal ? 'on' : ''}" data-meal="${id}">${name}</button>`).join('');
+  $('#tag-pick').innerHTML = FOOD_TAGS.map(([id, , name]) =>
+    `<button type="button" class="chip small ${selectedTags.has(id) ? 'on' : ''}" data-tag="${id}">${name}</button>`).join('');
+  $('#tags-toggle').classList.toggle('has', selectedTags.size > 0);
 
   // פעילויות
   const acts = activitiesOn(d);
@@ -580,7 +582,9 @@ $('#tag-pick').addEventListener('click', (ev) => {
   const t = b.dataset.tag;
   selectedTags.has(t) ? selectedTags.delete(t) : selectedTags.add(t);
   b.classList.toggle('on', selectedTags.has(t));
+  $('#tags-toggle').classList.toggle('has', selectedTags.size > 0);
 });
+$('#tags-toggle').addEventListener('click', () => $('#tag-pick').classList.toggle('hidden'));
 
 $('#food-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
@@ -589,6 +593,7 @@ $('#food-form').addEventListener('submit', (ev) => {
   state.food.push({ id: uid(), date: journalDate, meal: selectedMeal, text, tags: [...selectedTags], updatedAt: Date.now() });
   ev.target.text.value = '';
   selectedTags = new Set();
+  $('#tag-pick').classList.add('hidden');
   saveData();
   const gotAch = celebrateNewAchievements();
   renderAll();
