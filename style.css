@@ -349,6 +349,12 @@ tr:last-child td { border-bottom: 0; }
 .meal-seg button { padding: 6px 4px; }
 .add-row { display: flex; gap: 8px; }
 .add-row input { flex: 1; min-width: 0; padding: 12px 14px; border-radius: 14px; border: 1.5px solid transparent; background: var(--soft); color: var(--text); font: inherit; }
+.add-row .cal-input { width: 72px; flex: none; padding: 12px 6px; border-radius: 14px; border: 1.5px solid transparent; background: var(--soft); color: var(--text); font: inherit; text-align: center; -moz-appearance: textfield; appearance: textfield; }
+.cal-input::-webkit-outer-spin-button, .cal-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.add-row .cal-input.auto { color: var(--p); font-weight: 600; }
+.cal-input::placeholder { font-size: .9rem; }
+.food-item .cal { color: var(--muted); font-size: .88rem; white-space: nowrap; }
+.cal-total { color: var(--text); font-weight: 800; }
 .add-btn { width: 48px; flex: none; border: 0; border-radius: 14px; background: var(--p); color: #fff; display: grid; place-items: center; cursor: pointer; }
 .add-btn svg.i { width: 22px; height: 22px; stroke-width: 2.6; }
 .add-btn:active { transform: scale(.94); }

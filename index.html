@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f4f5fa">
   <title>מעקב משקל</title>
   <link rel="preload" href="fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=13">
+  <link rel="stylesheet" href="style.css?v=14">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -236,6 +236,7 @@
           <div class="seg meal-seg" id="meal-pick"></div>
           <div class="add-row">
             <input type="text" name="text" maxlength="150" placeholder="מה אכלת?" autocomplete="off" enterkeyhint="done">
+            <input type="number" name="cal" class="cal-input" min="0" max="5000" step="1" inputmode="numeric" placeholder="קל׳" aria-label="קלוריות (לא חובה)" enterkeyhint="done">
             <button type="submit" class="add-btn" aria-label="הוסף"><i data-i="plus"></i></button>
           </div>
           <button type="button" id="tags-toggle" class="tags-toggle">+ תגית <span class="muted">(לא חובה)</span></button>
@@ -679,12 +680,12 @@
   <div id="toast" class="toast hidden"></div>
   <canvas id="confetti" class="confetti"></canvas>
 
-  <script src="config.js?v=13"></script>
-  <script src="icons.js?v=13"></script>
-  <script src="app.js?v=13"></script>
-  <script src="journal.js?v=13"></script>
-  <script src="sync.js?v=13"></script>
-  <script src="groups.js?v=13"></script>
-  <script src="main.js?v=13"></script>
+  <script src="config.js?v=14"></script>
+  <script src="icons.js?v=14"></script>
+  <script src="app.js?v=14"></script>
+  <script src="journal.js?v=14"></script>
+  <script src="sync.js?v=14"></script>
+  <script src="groups.js?v=14"></script>
+  <script src="main.js?v=14"></script>
 </body>
 </html>

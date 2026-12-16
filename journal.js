@@ -57,6 +57,18 @@ function migrateLegacyActivity() {
 }
 
 const foodOn = (d) => state.food.filter((f) => f.date === d);
+const calOf = (f) => (Number(f.cal) > 0 ? Math.round(Number(f.cal)) : 0);
+const dayCalories = (d) => foodOn(d).reduce((s, f) => s + calOf(f), 0);
+const fmtCal = (n) => `${Math.round(n).toLocaleString('he-IL')} קל׳`;
+const normFood = (t) => t.trim().replace(/\s+/g, ' ').toLowerCase();
+// הקלוריות האחרונות שנרשמו לאותו מאכל בדיוק (כדי למלא אוטומטית)
+function lastCaloriesFor(text) {
+  const key = normFood(text);
+  if (!key) return 0;
+  let best = null;
+  for (const f of state.food) if (calOf(f) && normFood(f.text) === key && (!best || (f.updatedAt || 0) > (best.updatedAt || 0))) best = f;
+  return best ? calOf(best) : 0;
+}
 const activitiesOn = (d) => state.activities.filter((a) => a.date === d);
 const ratingOn = (d) => (state.dayRatings[d] && state.dayRatings[d].r) || 0;
 
@@ -110,7 +122,8 @@ function celebrateNewAchievements() {
 function renderTodaySummary() {
   const t = todayStr();
   const nFood = foodOn(t).length;
-  $('#today-food').textContent = nFood ? `רשמת ${nFood} ${nFood === 1 ? 'פריט' : 'פריטים'} היום` : 'מה אכלתי היום?';
+  const calT = dayCalories(t);
+  $('#today-food').textContent = nFood ? `${nFood} ${nFood === 1 ? 'פריט' : 'פריטים'}${calT ? ` · ${fmtCal(calT)}` : ' היום'}` : 'מה אכלתי היום?';
   const acts = activitiesOn(t);
   const mins = acts.reduce((s, a) => s + activityMinutes(a), 0);
   const r = ratingOn(t);
@@ -152,14 +165,17 @@ function renderJournal() {
 
   // רשימת אוכל לפי ארוחות
   const items = foodOn(d);
-  $('#food-count').textContent = items.length ? `${items.length} ${items.length === 1 ? 'פריט' : 'פריטים'}` : '';
+  const calTotal = items.reduce((s, f) => s + calOf(f), 0);
+  $('#food-count').innerHTML = calTotal
+    ? `סה״כ <b class="cal-total">${fmtCal(calTotal)}</b>`
+    : (items.length ? `${items.length} ${items.length === 1 ? 'פריט' : 'פריטים'}` : '');
   $('#food-list').innerHTML = items.length
     ? MEALS.map(([id, , name]) => {
         const list = items.filter((f) => f.meal === id);
         if (!list.length) return '';
         return `<div class="meal-group"><div class="meal-title">${name}</div>${list.map((f) => `
           <div class="food-item">
-            <span>${escapeHtml(f.text)}</span>
+            <span>${escapeHtml(f.text)}${calOf(f) ? ` <span class="cal">(${fmtCal(calOf(f))})</span>` : ''}</span>
             <button class="del-x" data-del-food="${f.id}" aria-label="מחיקה">${ic('x')}</button>
           </div>`).join('')}</div>`;
       }).join('')
@@ -383,7 +399,7 @@ function renderFoodInsights() {
     out.push(all.map(([r, v, n]) => insightBar(`${RATINGS[r][0]} ימים ${r === '1' ? 'טובים' : r === '2' ? 'בינוניים' : 'של חריגה'}`, v, maxAbs, `${n} ימים`)).join(''));
   } else {
     const rated = Object.values(state.dayRatings).filter((v) => v.r).length;
-    out.push(`<p class="muted small-text">📊 כדי לראות איך סוג היום משפיע, דרג ביומן כל יום (😊 / 😐 / 😕) ושקול לפחות פעם בשבוע. עד עכשיו דורגו ${rated} ימים.</p>`);
+    out.push(`<p class="muted small-text">📊 כדי לראות איך סוג היום משפיע, דרג ביומן כל יום (טוב / בינוני / חריגה) ושקול לפחות פעם בשבוע. עד עכשיו דורגו ${rated} ימים.</p>`);
   }
 
   // תגיות
@@ -398,12 +414,26 @@ function renderFoodInsights() {
   if (tagRows.length) {
     tagRows.sort((a, b) => b[1] - a[1]);
     const maxAbs = Math.max(...tagRows.map((x) => Math.abs(x[1])), 0.1);
-    out.push('<h4>השפעת סוגי אוכל</h4><p class="muted small-text">ההפרש בקצב הירידה, בימים עם התגית לעומת ימים בלעדיה. אדום = מאט, ירוק = עוזר.</p>');
+    out.push('<h4>השפעת סוגי אוכל</h4><p class="muted small-text">ההפרש בקצב הירידה, בימים עם התגית לעומת ימים בלעדיה. אדום = מאט, סגול = עוזר.</p>');
     out.push(tagRows.map(([label, v, n]) => insightBar(label, v, maxAbs, `${n} ימים`, true)).join(''));
   } else if (state.food.length) {
     out.push('<p class="muted small-text">🏷️ כשתסמן תגיות (מתוק, מטוגן...) לפחות ב־3 ימים, יופיע כאן איך כל אחת משפיעה.</p>');
   }
+  // קלוריות: 7 הימים האחרונים
+  const today = todayStr();
+  const last7 = Array.from({ length: 7 }, (_, i) => addDays(today, i - 6));
+  const cals = last7.map((d) => ({ d, v: dayCalories(d) }));
+  const logged = cals.filter((c) => c.v > 0);
+  let calChart = false;
+  if (logged.length) {
+    const avgCal = logged.reduce((s, c) => s + c.v, 0) / logged.length;
+    out.push(`<h4>קלוריות</h4><p class="small-text">ממוצע יומי: <b>${fmtCal(avgCal)}</b> <span class="muted">(${logged.length} ${logged.length === 1 ? 'יום' : 'ימים'} עם קלוריות, בשבוע האחרון)</span></p><div id="cal-chart" class="chart"></div>`);
+    calChart = true;
+  }
   $('#food-insights').innerHTML = out.join('');
+  if (calChart) {
+    barChart($('#cal-chart'), cals.map((c) => ({ label: c.d === today ? 'היום' : DAY_NAMES[dayOfWeek(c.d)] + "'", value: c.v, current: c.d === today })), 'קל׳');
+  }
 }
 
 // פס אופקי: ירוק לירידה, אדום לעלייה
@@ -584,14 +614,32 @@ $('#tag-pick').addEventListener('click', (ev) => {
   b.classList.toggle('on', selectedTags.has(t));
   $('#tags-toggle').classList.toggle('has', selectedTags.size > 0);
 });
+// מילוי קלוריות אוטומטי כשכותבים מאכל שכבר נרשם עם קלוריות
+let calTouched = false;
+$('#food-form').cal.addEventListener('input', () => { calTouched = true; $('#food-form').cal.classList.remove('auto'); });
+$('#food-form').text.addEventListener('input', (ev) => {
+  if (calTouched) return;
+  const c = lastCaloriesFor(ev.target.value);
+  const inp = $('#food-form').cal;
+  inp.value = c || '';
+  inp.classList.toggle('auto', !!c);
+});
 $('#tags-toggle').addEventListener('click', () => $('#tag-pick').classList.toggle('hidden'));
 
 $('#food-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
   const text = ev.target.text.value.trim();
   if (!text) return ev.target.text.focus();
-  state.food.push({ id: uid(), date: journalDate, meal: selectedMeal, text, tags: [...selectedTags], updatedAt: Date.now() });
+  const calRaw = ev.target.cal.value.trim();
+  const cal = calRaw === '' ? 0 : Math.round(Number(calRaw));
+  if (calRaw !== '' && !(cal >= 0 && cal <= 5000)) { toast('קלוריות: מספר בין 0 ל-5000'); return ev.target.cal.focus(); }
+  const item = { id: uid(), date: journalDate, meal: selectedMeal, text, tags: [...selectedTags], updatedAt: Date.now() };
+  if (cal > 0) item.cal = cal;
+  state.food.push(item);
   ev.target.text.value = '';
+  ev.target.cal.value = '';
+  ev.target.cal.classList.remove('auto');
+  calTouched = false;
   selectedTags = new Set();
   $('#tag-pick').classList.add('hidden');
   saveData();
