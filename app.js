@@ -778,6 +778,7 @@ function readSettingsForm(form, errorEl) {
   const f = new FormData(form);
   const num = (k) => (f.get(k) === '' || f.get(k) == null ? null : Number(f.get(k)));
   const s = {
+    name: f.has('name') ? String(f.get('name')).trim().slice(0, 20) : (state.settings && state.settings.name) || '',
     startDate: f.get('startDate'),
     startWeight: num('startWeight'),
     goalWeight: num('goalWeight'),
@@ -798,6 +799,7 @@ function readSettingsForm(form, errorEl) {
 }
 
 function fillSettingsForm(form, s) {
+  form.name.value = s.name || '';
   form.startDate.value = s.startDate;
   form.startWeight.value = s.startWeight;
   form.goalWeight.value = s.goalWeight ?? '';
@@ -917,14 +919,14 @@ const TAB_TITLES = { journal: 'יומן', progress: 'התקדמות', achievemen
 let currentTab = 'dashboard';
 function greeting() {
   const h = new Date().getHours();
-  if (h >= 5 && h < 12) return 'בוקר טוב 👋';
-  if (h >= 12 && h < 17) return 'צהריים טובים 👋';
-  if (h >= 17 && h < 21) return 'ערב טוב 👋';
-  return 'לילה טוב 👋';
+  const g = h >= 5 && h < 12 ? 'בוקר טוב' : h >= 12 && h < 17 ? 'צהריים טובים' : h >= 17 && h < 21 ? 'ערב טוב' : 'לילה טוב';
+  const name = state.settings && state.settings.name;
+  return name ? `${g}, <span class="nw">${escapeHtml(name)} 👋</span>` : `${g} 👋`;
 }
 function renderTitle() {
   const name = currentTab;
-  $('#page-title').textContent = name === 'dashboard' ? greeting() : TAB_TITLES[name];
+  if (name === 'dashboard') $('#page-title').innerHTML = greeting();
+  else $('#page-title').textContent = TAB_TITLES[name];
   const sub = {
     dashboard: new Date().toLocaleDateString('he-IL', { weekday: 'long', day: 'numeric', month: 'long' }),
     journal: 'אוכל, פעילות ותחושה',

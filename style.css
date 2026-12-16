@@ -93,7 +93,8 @@ i[data-i] { display: inline-flex; font-style: normal; }
   display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
   padding: calc(12px + env(safe-area-inset-top)) 20px 10px;
 }
-.appbar h1 { font-size: 1.55rem; font-weight: 800; line-height: 1.15; }
+.appbar h1 .nw { white-space: nowrap; }
+.appbar h1 { font-size: clamp(1.3rem, 5.6vw, 1.55rem); font-weight: 800; line-height: 1.15; }
 .page-sub { color: var(--muted); font-size: .92rem; margin-top: 2px; }
 .appbar-actions { display: flex; gap: 8px; }
 .ibtn {

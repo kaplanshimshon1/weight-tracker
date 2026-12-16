@@ -1,6 +1,6 @@
 // שומר את קבצי האפליקציה כדי שתעבוד גם בלי אינטרנט.
 // כשמעדכנים קבצים, מעלים את מספר הגרסה כאן וגם את ?v= ב-index.html.
-const CACHE = 'weight-tracker-v14';
+const CACHE = 'weight-tracker-v16';
 const FILES = ['./', './index.html', './style.css', './icons.js', './app.js', './journal.js', './sync.js', './groups.js', './main.js', './config.js', './manifest.json', './icons/icon-192.png', './icons/icon-512.png', './fonts/heebo-hebrew.woff2', './fonts/heebo-latin.woff2'];
 
 self.addEventListener('install', (e) => {

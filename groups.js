@@ -344,7 +344,7 @@ function renderGroupPage() {
 
 function renderProfileForm() {
   const f = $('#grp-profile-form');
-  if (!f.nickname.value) f.nickname.value = state.prefs.nickname || '';
+  if (!f.nickname.value) f.nickname.value = state.prefs.nickname || (state.settings && state.settings.name) || '';
   const cur = f.dataset.avatar || state.prefs.avatar || AVATARS[0];
   f.dataset.avatar = cur;
   $('#avatar-pick').innerHTML = AVATARS.map((a) => `<button type="button" class="${a === cur ? 'on' : ''}" data-avatar="${a}">${a}</button>`).join('');

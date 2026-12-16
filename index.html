@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#f4f5fa">
   <title>מעקב משקל</title>
   <link rel="preload" href="fonts/heebo-hebrew.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=16">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
@@ -56,6 +56,9 @@
       <h2>ברוך הבא! בוא נתחיל 👋</h2>
       <p class="muted">ממלאים את הפרטים פעם אחת. אפשר לשנות אותם אחר כך בהגדרות.</p>
       <form id="setup-form" class="form" novalidate>
+        <label>איך קוראים לך?
+          <input type="text" name="name" maxlength="20" autocomplete="given-name" placeholder="השם שלך">
+        </label>
         <label>תאריך התחלת הדיאטה *
           <input type="date" name="startDate" required>
         </label>
@@ -451,6 +454,9 @@
       <section class="card">
         <h3><span class="h-ic accent"><i data-i="scale"></i></span> פרטי הדיאטה</h3>
         <form id="settings-form" class="form" novalidate>
+          <label>השם שלך
+            <input type="text" name="name" maxlength="20" autocomplete="given-name" placeholder="השם שלך">
+          </label>
           <label>תאריך התחלת הדיאטה *
             <input type="date" name="startDate" required>
           </label>
@@ -680,12 +686,12 @@
   <div id="toast" class="toast hidden"></div>
   <canvas id="confetti" class="confetti"></canvas>
 
-  <script src="config.js?v=14"></script>
-  <script src="icons.js?v=14"></script>
-  <script src="app.js?v=14"></script>
-  <script src="journal.js?v=14"></script>
-  <script src="sync.js?v=14"></script>
-  <script src="groups.js?v=14"></script>
-  <script src="main.js?v=14"></script>
+  <script src="config.js?v=16"></script>
+  <script src="icons.js?v=16"></script>
+  <script src="app.js?v=16"></script>
+  <script src="journal.js?v=16"></script>
+  <script src="sync.js?v=16"></script>
+  <script src="groups.js?v=16"></script>
+  <script src="main.js?v=16"></script>
 </body>
 </html>
